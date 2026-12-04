@@ -45,11 +45,11 @@ The GitHub Actions workflow runs rules tests on Linux and an unsigned simulator 
    - com.killjoy00.ultttt.twenty_five_online_wins — Twenty-Five Online Wins
    - **Leaderboard**: create and submit a *Classic* leaderboard with ID **com.killjoy00.ultttt.online_wins**, score type **Integer**, sort **High to Low**, and **Best Score** (never reset). The app sends each player's cumulative online wins when signed in. Add localization and submit for approval.
 3. **StoreKit**: create a non-consumable product named Remove Ads with product ID **com.killjoy00.ultttt.remove_ads**. Set its price and localization in App Store Connect; test verified purchase, cancellation, restoration and revocation.
-4. **AdMob**: create the iOS app and an actual banner ad unit. Replace the **Google test app ID** in project.yml and **Google test banner ad unit ID** in UltimateTTTApp/AdSupport.swift. Test IDs never earn revenue and must not ship.
+4. **AdMob**: The app-specific iOS AdMob app ID and production Release banner are configured in project.yml and UltimateTTTApp/AdSupport.swift. Debug uses sample banner inventory. Use registered AdMob test devices for QA of signed release builds; do not click live ads.
 5. **Privacy**: configure Google UMP consent messages. Complete required privacy disclosures, privacy policy, SKAdNetwork IDs and any ATT disclosures applicable to the chosen ad configuration. Ads are withheld until UMP allows requesting them.
 6. **QA and release**: generate and inspect the 1024x1024 icon, verify matches and rematches using two separate Game Center accounts/devices (foreground/background/terminated with Game Center notifications enabled), inspect tutorial and replay in both appearances, test each AI difficulty, switch sounds/haptics on and off, verify stats/leaderboard submission, test StoreKit sandbox purchase and restore, and produce a signed TestFlight archive.
 
-No Apple credentials, signing keys or live ad identifiers are committed to the repository.
+No Apple credentials or signing keys are committed to the repository. AdMob app and banner identifiers are public client configuration, not credentials.
 
 ## Structure
 
