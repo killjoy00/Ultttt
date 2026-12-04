@@ -63,7 +63,7 @@ Total: 120 Game Center points. Provide localized artwork and descriptions for ea
 
 ## AdMob release configuration
 
-The source currently uses Google's official demo App ID and demo banner unit ID. For public release, create the app and an iOS banner unit in your AdMob account. Replace both IDs in project.yml and UltimateTTTApp/AdSupport.swift. Configure UMP consent messages, account privacy requirements and any applicable Apple disclosures before enabling live ads. Test ads are acceptable for internal development but do not earn revenue.
+Version 1.0.1 configures the app-specific iOS AdMob app ID in project.yml and the production banner ID in UltimateTTTApp/AdSupport.swift. Debug builds use Google's sample banner. Signed Release builds must use the production iOS banner. Configure UMP consent messages, account privacy requirements and applicable Apple disclosures; ads remain gated by UMP. Register QA devices as AdMob test devices before testing production inventory. App-ads.txt verification is a separate requirement.
 
 ## Available public pages
 
