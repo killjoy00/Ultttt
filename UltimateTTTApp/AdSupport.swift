@@ -49,8 +49,12 @@ final class AdManager: ObservableObject {
 }
 
 struct AdBanner: UIViewRepresentable {
-    // These are Google's OFFICIAL TEST IDs. Replace both IDs before release.
+    // Debug builds use Google sample inventory; signed Release builds use this app’s own iOS banner.
+    #if DEBUG
     private let bannerUnitID = "ca-app-pub-3940256099942544/2435281174"
+    #else
+    private let bannerUnitID = "ca-app-pub-1217971050094766/6048216099"
+    #endif
 
     func makeUIView(context: Context) -> BannerView {
         let banner = BannerView(adSize: AdSizeBanner)
