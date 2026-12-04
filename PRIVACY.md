@@ -1,6 +1,6 @@
 # Ultimate Tic/Tac/Toe — Privacy Policy
 
-**Last updated: November 17, 2026**
+**Last updated: December 3, 2026**
 
 **Current public privacy policy:** https://killjoy00.github.io/Ultttt/privacy/
 
@@ -22,15 +22,15 @@ If you choose online play, achievements, or leaderboards, Apple Game Center hand
 
 ## Purchases
 
-The optional Remove Ads upgrade uses Apple's StoreKit. Apple handles payment details and validates purchases. The game receives verified purchase entitlements, not your complete payment card information.
+The optional Remove Ads upgrade is not offered in iOS versions 1.0 and 1.0.1. If enabled in a later release, Apple's StoreKit handles payments and validates purchases; the game receives verified entitlements, not payment card information.
 
 ## Advertising and privacy choices
 
-The free game integrates Google AdMob advertising and Google's User Messaging Platform (UMP) for consent and privacy choices. Depending on your region, consent choices and SDK configuration, these services may process device and app information, identifiers, advertising interactions, and approximate location information to serve, measure, or protect ads. Ad requests are made only when Google's consent SDK reports they are allowed.
+The free game integrates Google AdMob advertising and Google's User Messaging Platform (UMP) for consent and privacy choices. Depending on your region, consent choices and SDK configuration, these services may process device or app identifiers, IP-derived approximate location, advertising data, app interactions, crash logs, and performance and diagnostic information to serve, measure, or protect ads. Ad requests are made only when Google's consent SDK reports they are allowed.
 
 For Google's practices see https://policies.google.com/privacy and https://business.safety.google/privacy/.
 
-If a verified Remove Ads purchase is active, the game does not request banner ads. Where required, you can access advertising privacy choices in the game's purchases/privacy interface.
+If a verified Remove Ads purchase is active, the game does not request banner ads. In version 1.0.1, when UMP requires a privacy-options entry, choose More → Advertising privacy choices independently of any purchase. In 1.0 that in-app option is unavailable; see the public privacy choices page for other controls.
 
 ## Notifications
 
