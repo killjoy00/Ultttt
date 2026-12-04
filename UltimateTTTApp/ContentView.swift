@@ -154,6 +154,12 @@ struct ContentView: View {
                 Button("Statistics", systemImage: "chart.bar") { showingStatistics = true }
                 Button("Leaderboards", systemImage: "list.number") { gameCenter.showLeaderboards() }
                 Button("Achievements", systemImage: "trophy") { gameCenter.showAchievements() }
+                // Consent management must remain accessible independently of StoreKit.
+                if ads.privacyOptionsRequired {
+                    Button("Advertising privacy choices", systemImage: "hand.raised") {
+                        Task { await ads.showPrivacyOptions() }
+                    }
+                }
                 // Defer this unsubmitted IAP until a future app update.
                 if AppFeatureFlags.removeAdsAvailable {
                     Button(purchases.adsRemoved ? "Ads removed" : "Remove ads", systemImage: "cart") {
