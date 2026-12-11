@@ -52,6 +52,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -73,6 +74,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var monetization: AndroidMonetization
     private lateinit var playGames: AndroidPlayGames
     private lateinit var onlineService: OnlineMatchService
+    private var foreground by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,7 +85,17 @@ class MainActivity : ComponentActivity() {
         playGames = AndroidPlayGames(this)
         playGames.refreshAuthentication()
         onlineService = OnlineMatchService(applicationContext)
-        setContent { UltimateApp(store, monetization, playGames, onlineService) }
+        setContent { UltimateApp(store, monetization, playGames, onlineService, foreground) }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        foreground = true
+    }
+
+    override fun onStop() {
+        foreground = false
+        super.onStop()
     }
 
     override fun onResume() {
@@ -101,7 +113,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun UltimateApp(
     store: LocalSessionStore, monetization: AndroidMonetization, playGames: AndroidPlayGames,
-    onlineService: OnlineMatchService
+    onlineService: OnlineMatchService, foreground: Boolean
 ) {
     var session by remember { mutableStateOf(store.load()) }
     var appearance by remember { mutableStateOf(store.appearance) }
@@ -128,9 +140,9 @@ private fun UltimateApp(
     }
 
     // Only computers play O, and invalidated effects never submit stale moves.
-    LaunchedEffect(session.game.moves, session.mode, session.difficulty) {
+    LaunchedEffect(session.game.moves, session.mode, session.difficulty, tutorialStep, showOnline, replaying, foreground) {
         val snapshot = session
-        if (snapshot.mode == GameMode.SOLO &&
+        if (foreground && tutorialStep < 0 && !showOnline && !replaying && snapshot.mode == GameMode.SOLO &&
             snapshot.game.currentPlayer == Mark.O &&
             snapshot.game.result == Outcome.ONGOING
         ) {
@@ -175,8 +187,21 @@ private fun UltimateApp(
         // Android's gesture/navigation bar on edge-to-edge devices.
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Surface(modifier = Modifier.weight(1f), color = scheme.background) {
-            if (showOnline) {
-                AndroidOnlineScreen(onlineService, playGames, onExit = { showOnline = false })
+            if (tutorialStep >= 0) {
+                val lesson = tutorialStep
+                PracticeScreen(lesson, onNext = {
+                    if (tutorialStep == lesson) {
+                        if (lesson == 2) {
+                            tutorialStep = -1
+                            store.tutorialCompleted = true
+                        } else tutorialStep++
+                    }
+                }, onSkip = {
+                    tutorialStep = -1
+                    store.tutorialCompleted = true
+                })
+            } else if (showOnline) {
+                AndroidOnlineScreen(onlineService, playGames, foreground, onExit = { showOnline = false })
             } else if (replaying) {
                 val replay = Game.replay(session.game.moves.take(replayIndex)) ?: Game()
                 Column(
@@ -201,6 +226,16 @@ private fun UltimateApp(
                         OutlinedButton(onClick = {
                             replayIndex = (replayIndex + 1).coerceAtMost(session.game.moves.size)
                         }) { Text("Next") }
+                    }
+                    session.game.firstReleasedTurn?.let { released ->
+                        TextButton(onClick = { replayIndex = released }) {
+                            Text("Move " + released + " · opponent gets free choice")
+                        }
+                    }
+                    if (session.game.result.isFinished) {
+                        TextButton(onClick = { replayIndex = session.game.moves.size }) {
+                            Text("Move " + session.game.moves.size + " · match ends")
+                        }
                     }
                     Button(onClick = { replaying = false }) { Text("Back to game") }
                 }
@@ -230,17 +265,24 @@ private fun UltimateApp(
                         if (session.game.result.isFinished) "Start another game or replay your moves."
                         else if (forcedDestination != null &&
                             session.game.legalBoards.size == 1) {
-                            "Play in highlighted board " + (forcedDestination + 1)
+                            "Play in the " + boardPositions[forcedDestination] + " board."
                         } else "Free choice: play in any open board.",
                         style = MaterialTheme.typography.bodySmall,
                         textAlign = TextAlign.Center
                     )
                     Spacer(Modifier.height(14.dp))
-                    BoardGrid(
-                        game = session.game,
-                        enabled = !thinking && !session.game.result.isFinished,
-                        onMove = { move -> session.play(move)?.let(::update) }
-                    )
+                    val snapshot = session
+                    val playable = foreground && !thinking && !snapshot.game.result.isFinished
+                    val playCurrent: (Move) -> Unit = { move ->
+                        if (playable && session == snapshot) session.play(move)?.let(::update)
+                    }
+                    BoardGrid(game = snapshot.game, enabled = playable, onMove = playCurrent)
+                    androidx.compose.runtime.key(snapshot.gameId) {
+                        MoveFocus(snapshot.game, playable, onMove = playCurrent)
+                    }
+                    if (snapshot.game.macroWinningLine != null) {
+                        Text("Stars mark the whole-match winning boards.", style = MaterialTheme.typography.bodySmall)
+                    }
                     Spacer(Modifier.height(16.dp))
                     Text(
                         if (session.mode == GameMode.SOLO)
@@ -451,44 +493,13 @@ private fun UltimateApp(
             }
         )
 
-        if (tutorialStep >= 0) {
-            val titles = listOf("Nine boards. One big win.", "Your move chooses their board.", "Win three boards in a row.")
-            val explanations = listOf(
-                "Ultimate Tic/Tac/Toe is nine small games in one. Tap any open square to place your X.",
-                "The square you choose sends the other player to the matching mini-board. That board has an outline in the next player's color.",
-                "Win a mini-board with three in a row. Win three mini-boards in a row to take the whole game. If your destination is already finished, you may play in any unfinished board."
-            )
-            AlertDialog(
-                onDismissRequest = { tutorialStep = -1; store.tutorialCompleted = true },
-                title = { Text(titles[tutorialStep]) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(explanations[tutorialStep])
-                        Text("Step " + (tutorialStep + 1) + " of 3",
-                            style = MaterialTheme.typography.labelSmall)
-                    }
-                },
-                confirmButton = {
-                    Button(onClick = {
-                        if (tutorialStep == 2) {
-                            tutorialStep = -1
-                            store.tutorialCompleted = true
-                        } else tutorialStep++
-                    }) { Text(if (tutorialStep == 2) "Let's play" else "Next") }
-                },
-                dismissButton = {
-                    TextButton(onClick = { tutorialStep = -1; store.tutorialCompleted = true }) {
-                        Text("Skip · Play now")
-                    }
-                }
-            )
-        }
+
     }
     }
 }
 
 @Composable
-internal fun BoardGrid(game: Game, enabled: Boolean, onMove: (Move) -> Unit) {
+internal fun BoardGrid(game: Game, enabled: Boolean, allowedMoves: Set<Move>? = null, onMove: (Move) -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth().aspectRatio(1f)
             .semantics { contentDescription = "Ultimate Tic Tac Toe board" },
@@ -502,6 +513,7 @@ internal fun BoardGrid(game: Game, enabled: Boolean, onMove: (Move) -> Unit) {
                         boardIndex = index,
                         game = game,
                         enabled = enabled,
+                        allowedMoves = allowedMoves,
                         onMove = onMove,
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
@@ -513,10 +525,11 @@ internal fun BoardGrid(game: Game, enabled: Boolean, onMove: (Move) -> Unit) {
 
 @Composable
 private fun MiniBoard(
-    boardIndex: Int, game: Game, enabled: Boolean,
+    boardIndex: Int, game: Game, enabled: Boolean, allowedMoves: Set<Move>?,
     onMove: (Move) -> Unit, modifier: Modifier = Modifier
 ) {
     val status = game.boardResults[boardIndex]
+    val macroWinner = game.macroWinningLine?.contains(boardIndex) == true
     val forced = game.forcedBoard == boardIndex && game.legalBoards.size == 1
     val available = boardIndex in game.legalBoards
     val isDark = MaterialTheme.colorScheme.background == Midnight
@@ -529,13 +542,14 @@ private fun MiniBoard(
     val turnColor = if (game.currentPlayer == Mark.X) MaterialTheme.colorScheme.primary
         else MaterialTheme.colorScheme.secondary
     val stroke = if (forced) turnColor else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.13f)
-    val strokeWidth = if (forced) 3.dp else if (status == Outcome.ONGOING) 1.dp else 0.dp
+    val strokeWidth = if (macroWinner || forced) 3.dp else if (status == Outcome.ONGOING) 1.dp else 0.dp
     val shape = RoundedCornerShape(8.dp)
     Box(
         modifier = modifier.padding(1.dp).clip(shape).background(boardFill)
-            .border(strokeWidth, stroke, shape)
+            .border(strokeWidth, if (macroWinner) MaterialTheme.colorScheme.onSurface else stroke, shape)
             .semantics {
-                contentDescription = "Board " + (boardIndex + 1) + ", " +
+                contentDescription = boardPositions[boardIndex] + " board, " +
+                    (if (macroWinner) "whole-match winning line, " else "") +
                     when (status) {
                         Outcome.X_WON -> "won by X"
                         Outcome.O_WON -> "won by O"
@@ -551,17 +565,25 @@ private fun MiniBoard(
                     for (column in 0..2) {
                         val cellIndex = row * 3 + column
                         val mark = game.cells[boardIndex][cellIndex]
-                        val canTap = enabled && available && mark == null
+                        val canTap = enabled && available && mark == null &&
+                            (allowedMoves == null || Move(boardIndex, cellIndex) in allowedMoves)
+                        val lastMove = game.moves.lastOrNull() == Move(boardIndex, cellIndex)
+                        val destination = if (canTap) game.destinationAfter(Move(boardIndex, cellIndex)) else null
                         val bg = if (status.isFinished) boardFill
                             else if (isDark) Color(0xFF25374A) else Color(0xFFEDF1F2)
                         Box(
                             modifier = Modifier.weight(1f).fillMaxHeight().padding(1.dp)
                                 .clip(RoundedCornerShape(3.dp)).background(bg)
+                                .then(if (lastMove) Modifier.border(1.5.dp,
+                                    MaterialTheme.colorScheme.onSurface, RoundedCornerShape(3.dp)) else Modifier)
+                                .testTag("board-$boardIndex-cell-$cellIndex")
                                 .clickable(enabled = canTap) { onMove(Move(boardIndex, cellIndex)) }
                                 .semantics {
-                                    contentDescription = "Board " + (boardIndex + 1) +
-                                        ", square " + (cellIndex + 1) +
-                                        ", " + (mark?.name ?: if (canTap) "empty, playable" else "empty")
+                                    contentDescription = boardPositions[boardIndex] + " board, " +
+                                        boardPositions[cellIndex] + " square, " +
+                                        (mark?.name ?: if (canTap) "empty, playable" else "empty") +
+                                        (destination?.let { ", " + it.description() } ?: "") +
+                                        (if (lastMove) ", last move" else "")
                                 },
                             contentAlignment = Alignment.Center
                         ) {
@@ -590,6 +612,13 @@ private fun MiniBoard(
                     strokeWidth = 4.dp.toPx(), cap = StrokeCap.Round
                 )
             }
+        }
+        if (macroWinner) {
+            Text("★", modifier = Modifier.align(Alignment.TopEnd)
+                .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(4.dp))
+                .padding(horizontal = 3.dp),
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelMedium)
         }
     }
 }

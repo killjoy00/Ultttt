@@ -11,7 +11,8 @@ Native SwiftUI Ultimate Tic/Tac/Toe, targeting iOS 17+ (initial release version 
 - Google AdMob banner; a one-time StoreKit 2 non-consumable removes ads
 - Complete forced-board rules, local undo, saved local games and match scores
 - Optional first-launch tutorial with animated welcome, guided real-engine moves, forced-board and free-turn practice, winning-row demo, skip/replay, and saved onboarding choice; won-board winning-line overlays
-- Move-by-move game replay with key moments from actual board wins
+- Optional Focus inspector with larger preview-only cells and explicit Play selected; normal board stays one-tap. The destination is derived from the actual legal move.
+- Move-by-move replay with actual board wins, forced-to-free transitions and the match outcome.
 - Local win/loss/draw statistics, streaks and difficulty splits; online cumulative wins leaderboard
 - Optional in-app sounds and haptics
 

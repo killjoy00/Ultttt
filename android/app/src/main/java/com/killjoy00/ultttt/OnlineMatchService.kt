@@ -139,6 +139,16 @@ data class OnlineMatch(
     fun canPlay(userId: String?): Boolean =
         status == "active" && myMark(userId) == game.currentPlayer && !game.result.isFinished
 
+    /** Reject delayed polling snapshots and incompatible histories. */
+    fun canReplace(previous: OnlineMatch): Boolean {
+        if (id != previous.id || moves.size < previous.moves.size ||
+            moves.take(previous.moves.size) != previous.moves) return false
+        val order = listOf("waiting", "active", "finished")
+        if (order.indexOf(status) < order.indexOf(previous.status)) return false
+        if (previous.isFinished) return moves == previous.moves && winner == previous.winner
+        return true
+    }
+
     fun didWin(userId: String?): Boolean =
         isFinished && ((winner == "X" && userId == playerX) ||
             (winner == "O" && userId == playerO))

@@ -8,10 +8,12 @@ final class GameStatisticsStore: ObservableObject {
     @Published private(set) var history: MatchHistory
 
     private let storageKey = "ultttt.match-history.v1"
+    private let storage: UserDefaults
     static let onlineWinsLeaderboardID = "com.killjoy00.ultttt.online_wins"
 
-    init() {
-        if let data = UserDefaults.standard.data(forKey: storageKey),
+    init(storage: UserDefaults = .standard) {
+        self.storage = storage
+        if let data = storage.data(forKey: storageKey),
            let saved = try? JSONDecoder().decode(MatchHistory.self, from: data) {
             history = saved
         } else {
@@ -63,7 +65,7 @@ final class GameStatisticsStore: ObservableObject {
 
     private func save() {
         guard let data = try? JSONEncoder().encode(history) else { return }
-        UserDefaults.standard.set(data, forKey: storageKey)
+        storage.set(data, forKey: storageKey)
     }
 
     /// The App Store Connect leaderboard is cumulative and uses the player's

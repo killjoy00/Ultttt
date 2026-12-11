@@ -25,7 +25,8 @@ final class GameSession: ObservableObject {
     @Published private(set) var isThinking = false
 
     private let storageKey = "ultimate-ttt-session-v1"
-    private var gameID = UUID()
+    private let storage: UserDefaults
+    private(set) var gameID = UUID()
     private var achievementCreditedForCurrentGame = false
     var onSoloWin: (() -> Void)?
     var onSoloGameFinished: ((UUID, GameResult, Difficulty, Int) -> Void)?
@@ -40,8 +41,9 @@ final class GameSession: ObservableObject {
         var savedGameID: UUID? = nil
     }
 
-    init() {
-        if let data = UserDefaults.standard.data(forKey: storageKey),
+    init(storage: UserDefaults = .standard) {
+        self.storage = storage
+        if let data = storage.data(forKey: storageKey),
            let saved = try? JSONDecoder().decode(SavedSession.self, from: data) {
             game = saved.game
             mode = saved.mode
@@ -127,6 +129,7 @@ final class GameSession: ObservableObject {
     func play(board: Int, cell: Int) {
         guard !isThinking, game.result == .ongoing else { return }
         if mode == .solo && game.currentPlayer == .o { return }
+        guard game.canPlay(Move(board: board, cell: cell)) else { return }
         let beforeBoard = game.boardResults[board]
         var next = game
         guard next.play(Move(board: board, cell: cell)) else { return }
@@ -180,11 +183,12 @@ final class GameSession: ObservableObject {
 
     func undoTurn() {
         guard !game.moves.isEmpty else { return }
+        let reopenedGameID = gameID
         gameID = UUID() // Invalidate any pending computer turn.
         isThinking = false
         if game.result.isFinished {
             record(game.result, change: -1)
-            if mode == .solo { onSoloGameReopened?(gameID) }
+            if mode == .solo { onSoloGameReopened?(reopenedGameID) }
         }
         var next = game
         // In solo mode, go back to the last human decision.
@@ -221,7 +225,7 @@ final class GameSession: ObservableObject {
                                  creditedSoloWin: achievementCreditedForCurrentGame,
                                  savedGameID: gameID)
         if let data = try? JSONEncoder().encode(saved) {
-            UserDefaults.standard.set(data, forKey: storageKey)
+            storage.set(data, forKey: storageKey)
         }
     }
 }

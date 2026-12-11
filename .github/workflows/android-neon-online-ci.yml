@@ -11,6 +11,8 @@ on:
   pull_request:
     paths:
       - android/online-backend/**
+      - android/app/src/main/java/com/killjoy00/ultttt/AndroidOnlineScreen.kt
+      - android/app/src/test/java/com/killjoy00/ultttt/OnlineMatchTest.kt
       - android/app/src/main/java/com/killjoy00/ultttt/OnlineMatchService.kt
       - .github/workflows/android-neon-online-ci.yml
 

@@ -1,0 +1,97 @@
+import XCTest
+
+final class GameplayAcceptanceTests: XCTestCase {
+    private func launch(dark: Bool = false, largeText: Bool = false, resume: Bool = false) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UltimateGameplayQA"] +
+            (dark ? ["-UltimateQADark"] : []) +
+            (largeText ? ["-UltimateQALargeText"] : []) +
+            (resume ? ["-UltimateQAResume"] : [])
+        app.launch()
+        return app
+    }
+
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<9 {
+            if element.exists && element.isHittable { return }
+            app.swipeUp()
+        }
+        XCTAssertTrue(element.exists && element.isHittable, "Unreachable control: \(element)")
+    }
+
+    private func cell(_ app: XCUIApplication, _ board: Int, _ square: Int) -> XCUIElement {
+        app.buttons["board-\(board)-cell-\(square)"].firstMatch
+    }
+
+    private func capture(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    func testPreviewCommitDirectMoveAndSavedResume() {
+        continueAfterFailure = false
+        let app = launch()
+        let opening = cell(app, 0, 4)
+        XCTAssertTrue(opening.waitForExistence(timeout: 10))
+        XCTAssertTrue(opening.label.contains("empty"))
+        let toggle = app.buttons["move-focus-toggle"]
+        reveal(toggle, in: app)
+        toggle.tap()
+        let preview = app.buttons["focus-0-4"]
+        reveal(preview, in: app)
+        preview.tap()
+        XCTAssertTrue(opening.label.contains("empty"), "Preview must not place a mark")
+        let destination = app.staticTexts["focus-destination"]
+        reveal(destination, in: app)
+        XCTAssertTrue(destination.label.localizedCaseInsensitiveContains("center"))
+        capture(app, "Focus-light-preview")
+        let commit = app.buttons["focus-commit"]
+        reveal(commit, in: app)
+        commit.tap()
+        XCTAssertFalse(commit.exists, "Selection must clear after committing")
+        for _ in 0..<5 { app.swipeDown() }
+        XCTAssertTrue(opening.label.contains(", X"))
+        let next = cell(app, 4, 0)
+        XCTAssertTrue(next.isHittable)
+        XCTAssertTrue(next.isEnabled)
+        XCTAssertFalse(cell(app, 1, 0).isEnabled, "Forced board must be enforced")
+        next.tap() // Regular overview remains one-tap.
+        XCTAssertTrue(next.label.contains(", O"))
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(next.label.contains(", O"))
+        app.terminate()
+        let resumed = launch(resume: true)
+        XCTAssertTrue(cell(resumed, 4, 0).waitForExistence(timeout: 10))
+        XCTAssertTrue(cell(resumed, 0, 4).label.contains(", X"))
+        XCTAssertTrue(cell(resumed, 4, 0).label.contains(", O"))
+    }
+
+    func testDarkLargeTextFocusControlsReachableAndPreviewCanBeCancelled() {
+        continueAfterFailure = false
+        let app = launch(dark: true, largeText: true)
+        let opening = cell(app, 0, 4)
+        XCTAssertTrue(opening.waitForExistence(timeout: 10))
+        let toggle = app.buttons["move-focus-toggle"]
+        reveal(toggle, in: app)
+        toggle.tap()
+        let preview = app.buttons["focus-0-4"]
+        reveal(preview, in: app)
+        preview.tap()
+        let commit = app.buttons["focus-commit"]
+        reveal(commit, in: app)
+        XCTAssertTrue(commit.isEnabled)
+        capture(app, "Focus-dark-large-text")
+        for _ in 0..<7 {
+            if toggle.isHittable { break }
+            app.swipeDown()
+        }
+        XCTAssertTrue(toggle.isHittable)
+        toggle.tap()
+        XCTAssertFalse(commit.exists)
+        for _ in 0..<4 { app.swipeDown() }
+        XCTAssertTrue(opening.label.contains("empty"), "Closing Focus must not commit")
+    }
+}
