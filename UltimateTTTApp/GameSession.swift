@@ -127,6 +127,7 @@ final class GameSession: ObservableObject {
     func play(board: Int, cell: Int) {
         guard !isThinking, game.result == .ongoing else { return }
         if mode == .solo && game.currentPlayer == .o { return }
+        guard game.canPlay(Move(board: board, cell: cell)) else { return }
         let beforeBoard = game.boardResults[board]
         var next = game
         guard next.play(Move(board: board, cell: cell)) else { return }

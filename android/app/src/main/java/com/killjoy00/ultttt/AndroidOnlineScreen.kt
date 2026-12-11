@@ -161,6 +161,9 @@ internal fun AndroidOnlineScreen(
                         act { accept(service.playMove(match, move)) }
                     }
                 )
+                androidx.compose.runtime.key(match.id) {
+                    MoveFocus(match.game, canPlay) { move -> act { accept(service.playMove(match, move)) } }
+                }
                 if (!canPlay && !match.isFinished) {
                     Text("Open this screen again later to check for their move.")
                 }

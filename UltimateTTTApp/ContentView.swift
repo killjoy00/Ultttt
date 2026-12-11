@@ -19,7 +19,16 @@ struct ContentView: View {
 
     private var online: Bool { gameCenter.isOnline }
     private var displayedGame: UltimateGame { gameCenter.game ?? session.game }
-    private var canPlay: Bool { online ? gameCenter.canPlay : !session.isThinking }
+    private var canPlay: Bool {
+        online ? gameCenter.canPlay :
+            !session.isThinking && (session.mode != .solo || session.game.currentPlayer == .x)
+    }
+
+    private func playMove(board: Int, cell: Int) {
+        guard canPlay, displayedGame.canPlay(Move(board: board, cell: cell)) else { return }
+        if online { gameCenter.submitMove(board: board, cell: cell) }
+        else { session.play(board: board, cell: cell) }
+    }
 
     var body: some View {
         ScrollView {
@@ -28,14 +37,10 @@ struct ContentView: View {
                 modeControls
                 turnPanel
 
-                UltimateBoardView(game: displayedGame, canInteract: canPlay) { board, cell in
-                    if online {
-                        gameCenter.submitMove(board: board, cell: cell)
-                    } else {
-                        session.play(board: board, cell: cell)
-                    }
-                }
-                .padding(.vertical, 2)
+                UltimateBoardView(game: displayedGame, canInteract: canPlay, onSelect: playMove)
+                    .padding(.vertical, 2)
+                MoveFocusView(game: displayedGame, canInteract: canPlay, onPlay: playMove)
+                    .id(gameCenter.currentMatch?.matchID ?? "local")
 
                 if !online {
                     scoreboard
@@ -121,7 +126,11 @@ struct ContentView: View {
             gameCenter.refreshTurnCounts()
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { gameCenter.refreshTurnCounts() }
+            if phase == .active {
+                gameCenter.refreshTurnCounts()
+                if !gameCenter.isSubmitting && !gameCenter.isRematching { gameCenter.refresh() }
+                session.resumeComputerTurn()
+            }
         }
     }
 
@@ -220,7 +229,7 @@ struct ContentView: View {
                 HStack(spacing: 7) {
                     Image(systemName: online ? "iphone" : "person.2.fill")
                     Text(online ? "Local game" :
-                         gameCenter.yourTurnCount > 0 ? "Your turn ((gameCenter.yourTurnCount))" : "Play online")
+                         gameCenter.yourTurnCount > 0 ? "Your turn (\(gameCenter.yourTurnCount))" : "Play online")
                 }
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(GameStyle.onAccent)
@@ -449,7 +458,7 @@ struct ContentView: View {
     }
 }
 
-private enum BoardPosition {
+enum BoardPosition {
     static let names = [
         "top-left", "top-middle", "top-right",
         "middle-left", "center", "middle-right",
@@ -458,6 +467,7 @@ private enum BoardPosition {
 }
 
 struct UltimateBoardView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let game: UltimateGame
     let canInteract: Bool
     let onSelect: (Int, Int) -> Void
@@ -474,6 +484,8 @@ struct UltimateBoardView: View {
                             result: game.boardResults[index],
                             canInteract: canInteract && game.legalBoards.contains(index),
                             isForced: game.legalBoards == [index],
+                            macroWinner: game.macroWinningLine?.contains(index) == true,
+                            destinationFor: { game.destination(after: Move(board: index, cell: $0)) },
                             highlightColor: GameStyle.color(for: game.currentPlayer),
                             lastCell: game.moves.last?.board == index ? game.moves.last?.cell : nil,
                             onSelect: { onSelect(index, $0) }
@@ -494,7 +506,7 @@ struct UltimateBoardView: View {
         )
         .shadow(color: GameStyle.shadow, radius: 18, x: 0, y: 9)
         .aspectRatio(1, contentMode: .fit)
-        .animation(.easeOut(duration: 0.17), value: game.moves.count)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.17), value: game.moves.count)
         .accessibilityIdentifier("ultimate-board")
     }
 }
@@ -506,7 +518,10 @@ private struct MiniBoardView: View {
     let cells: [Mark?]
     let result: GameResult
     let canInteract: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let isForced: Bool
+    let macroWinner: Bool
+    let destinationFor: (Int) -> MoveDestination?
     let highlightColor: Color
     let lastCell: Int?
     let onSelect: (Int) -> Void
@@ -564,7 +579,7 @@ private struct MiniBoardView: View {
                             )
                             .accessibilityHint(
                                 canInteract && result == .ongoing && cells[cell] == nil
-                                    ? "Double tap to place a mark" : "Unavailable"
+                                    ? "\(destinationFor(cell)?.description ?? ""). Double tap to place a mark" : "Unavailable"
                             )
                             .accessibilityIdentifier("board-\(index)-cell-\(cell)")
                         }
@@ -603,10 +618,18 @@ private struct MiniBoardView: View {
                     .allowsHitTesting(false)
             }
         }
+        .overlay {
+            if macroWinner {
+                RoundedRectangle(cornerRadius: 11)
+                    .strokeBorder(GameStyle.text, style: StrokeStyle(lineWidth: 3, dash: [5, 3]))
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
         .shadow(color: isForced ? highlightColor.opacity(0.32) : .clear, radius: isForced ? 8 : 0)
-        .animation(.easeOut(duration: 0.22), value: isForced)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: isForced)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(BoardPosition.names[index]) board, \(boardDescription)")
+        .accessibilityLabel("\(BoardPosition.names[index]) board, \(boardDescription)\(macroWinner ? ", part of the whole-match winning line" : "")")
     }
 
     private var backgroundColor: Color {

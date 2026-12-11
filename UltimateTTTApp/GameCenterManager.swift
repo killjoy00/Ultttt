@@ -149,7 +149,8 @@ final class GameCenterManager: NSObject, ObservableObject {
     }
 
     func submitMove(board: Int, cell: Int) {
-        guard canPlay, let id = currentMatch?.matchID, let visibleGame = game else { return }
+        guard canPlay, let id = currentMatch?.matchID, let visibleGame = game,
+              visibleGame.canPlay(Move(board: board, cell: cell)) else { return }
         isSubmitting = true
         Task {
             defer { isSubmitting = false }

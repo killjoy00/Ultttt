@@ -241,6 +241,9 @@ private fun UltimateApp(
                         enabled = !thinking && !session.game.result.isFinished,
                         onMove = { move -> session.play(move)?.let(::update) }
                     )
+                    MoveFocus(session.game, !thinking && !session.game.result.isFinished) { move ->
+                        session.play(move)?.let(::update)
+                    }
                     Spacer(Modifier.height(16.dp))
                     Text(
                         if (session.mode == GameMode.SOLO)
@@ -517,6 +520,7 @@ private fun MiniBoard(
     onMove: (Move) -> Unit, modifier: Modifier = Modifier
 ) {
     val status = game.boardResults[boardIndex]
+    val macroWinner = game.macroWinningLine?.contains(boardIndex) == true
     val forced = game.forcedBoard == boardIndex && game.legalBoards.size == 1
     val available = boardIndex in game.legalBoards
     val isDark = MaterialTheme.colorScheme.background == Midnight
@@ -529,13 +533,14 @@ private fun MiniBoard(
     val turnColor = if (game.currentPlayer == Mark.X) MaterialTheme.colorScheme.primary
         else MaterialTheme.colorScheme.secondary
     val stroke = if (forced) turnColor else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.13f)
-    val strokeWidth = if (forced) 3.dp else if (status == Outcome.ONGOING) 1.dp else 0.dp
+    val strokeWidth = if (macroWinner || forced) 3.dp else if (status == Outcome.ONGOING) 1.dp else 0.dp
     val shape = RoundedCornerShape(8.dp)
     Box(
         modifier = modifier.padding(1.dp).clip(shape).background(boardFill)
-            .border(strokeWidth, stroke, shape)
+            .border(strokeWidth, if (macroWinner) MaterialTheme.colorScheme.onSurface else stroke, shape)
             .semantics {
-                contentDescription = "Board " + (boardIndex + 1) + ", " +
+                contentDescription = boardPositions[boardIndex] + " board, " +
+                    (if (macroWinner) "whole-match winning line, " else "") +
                     when (status) {
                         Outcome.X_WON -> "won by X"
                         Outcome.O_WON -> "won by O"
@@ -552,16 +557,22 @@ private fun MiniBoard(
                         val cellIndex = row * 3 + column
                         val mark = game.cells[boardIndex][cellIndex]
                         val canTap = enabled && available && mark == null
+                        val lastMove = game.moves.lastOrNull() == Move(boardIndex, cellIndex)
+                        val destination = if (canTap) game.destinationAfter(Move(boardIndex, cellIndex)) else null
                         val bg = if (status.isFinished) boardFill
                             else if (isDark) Color(0xFF25374A) else Color(0xFFEDF1F2)
                         Box(
                             modifier = Modifier.weight(1f).fillMaxHeight().padding(1.dp)
                                 .clip(RoundedCornerShape(3.dp)).background(bg)
+                                .then(if (lastMove) Modifier.border(1.5.dp,
+                                    MaterialTheme.colorScheme.onSurface, RoundedCornerShape(3.dp)) else Modifier)
                                 .clickable(enabled = canTap) { onMove(Move(boardIndex, cellIndex)) }
                                 .semantics {
-                                    contentDescription = "Board " + (boardIndex + 1) +
-                                        ", square " + (cellIndex + 1) +
-                                        ", " + (mark?.name ?: if (canTap) "empty, playable" else "empty")
+                                    contentDescription = boardPositions[boardIndex] + " board, " +
+                                        boardPositions[cellIndex] + " square, " +
+                                        (mark?.name ?: if (canTap) "empty, playable" else "empty") +
+                                        (destination?.let { ", " + it.description() } ?: "") +
+                                        (if (lastMove) ", last move" else "")
                                 },
                             contentAlignment = Alignment.Center
                         ) {
@@ -590,6 +601,13 @@ private fun MiniBoard(
                     strokeWidth = 4.dp.toPx(), cap = StrokeCap.Round
                 )
             }
+        }
+        if (macroWinner) {
+            Text("★", modifier = Modifier.align(Alignment.TopEnd)
+                .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(4.dp))
+                .padding(horizontal = 3.dp),
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelMedium)
         }
     }
 }
