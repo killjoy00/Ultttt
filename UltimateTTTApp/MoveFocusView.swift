@@ -12,6 +12,14 @@ extension MoveDestination {
         }
     }
 
+    var shortDescription: String {
+        switch self {
+        case .forced(let board): return BoardPosition.names[board]
+        case .freeChoice: return "Free choice"
+        case .finished: return "Match ends"
+        }
+    }
+
     var nextBoards: [Int] {
         switch self {
         case .forced(let board): return [board]
@@ -80,7 +88,7 @@ struct MoveFocusView: View {
                                     Text(game.cells[board][cell]?.symbol ?? "+")
                                         .font(.title2.bold())
                                     if let destination {
-                                        Text(destination.description)
+                                        Text(destination.shortDescription)
                                             .font(.caption2)
                                             .multilineTextAlignment(.center)
                                     }

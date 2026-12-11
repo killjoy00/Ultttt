@@ -25,7 +25,7 @@ final class GameSession: ObservableObject {
     @Published private(set) var isThinking = false
 
     private let storageKey = "ultimate-ttt-session-v1"
-    private var gameID = UUID()
+    private(set) var gameID = UUID()
     private var achievementCreditedForCurrentGame = false
     var onSoloWin: (() -> Void)?
     var onSoloGameFinished: ((UUID, GameResult, Difficulty, Int) -> Void)?
@@ -181,11 +181,12 @@ final class GameSession: ObservableObject {
 
     func undoTurn() {
         guard !game.moves.isEmpty else { return }
+        let reopenedGameID = gameID
         gameID = UUID() // Invalidate any pending computer turn.
         isThinking = false
         if game.result.isFinished {
             record(game.result, change: -1)
-            if mode == .solo { onSoloGameReopened?(gameID) }
+            if mode == .solo { onSoloGameReopened?(reopenedGameID) }
         }
         var next = game
         // In solo mode, go back to the last human decision.

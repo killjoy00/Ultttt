@@ -17,3 +17,6 @@ This PR is development-only. Preserve the separately uploaded iOS 1.0.1 (100012)
 - Android backend and Game Center are separate; no cross-platform match, new identity system, or push notification claim.
 
 Manual AdMob consent-message coverage and Apple nutrition-label review are separate from this PR. Do not submit a store build without owner approval.
+
+## Local targeted verification (Dec 11, 2026)
+Compiled the unchanged Swift and Kotlin core rule/preview sources and Android lesson fixtures copied from GitHub and checked against their exact blob SHAs. Independent seeded harness exercised 128 complete games per platform, 69,443 legal previews each (61,176 forced; 7,840 free; 427 terminal including 61 draws), with identical counts and both lesson histories passing. This is not a substitute for complete CI or real-device UI testing.

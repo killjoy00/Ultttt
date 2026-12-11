@@ -47,6 +47,20 @@ final class MovePreviewTests: XCTestCase {
         XCTAssertEqual(game.macroWinningLine, [2, 4, 6])
     }
 
+    func testDrawnDestinationAndFinalDraw() {
+        let draw: [Mark?] = [.x, .o, .x, .x, .o, .o, .o, .x, .x]
+        var cells = UltimateGame().cells
+        cells[4] = draw
+        let free = UltimateGame(cells: cells, forcedBoard: 0)
+        XCTAssertEqual(free.destination(after: Move(board: 0, cell: 4)),
+                       .freeChoice([0, 1, 2, 3, 5, 6, 7, 8]))
+        cells = Array(repeating: draw, count: 9)
+        cells[8][8] = nil
+        let almostDrawn = UltimateGame(cells: cells, forcedBoard: 8)
+        XCTAssertEqual(almostDrawn.destination(after: Move(board: 8, cell: 8)), .finished(.drawn))
+        XCTAssertNil(almostDrawn.macroWinningLine)
+    }
+
     func testMacroWinOverridesDestination() {
         var cells = UltimateGame().cells
         for board in [0, 1] {

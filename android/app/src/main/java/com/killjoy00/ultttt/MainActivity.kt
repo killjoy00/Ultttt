@@ -187,11 +187,14 @@ private fun UltimateApp(
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Surface(modifier = Modifier.weight(1f), color = scheme.background) {
             if (tutorialStep >= 0) {
-                PracticeScreen(tutorialStep, onNext = {
-                    if (tutorialStep == 2) {
-                        tutorialStep = -1
-                        store.tutorialCompleted = true
-                    } else tutorialStep++
+                val lesson = tutorialStep
+                PracticeScreen(lesson, onNext = {
+                    if (tutorialStep == lesson) {
+                        if (lesson == 2) {
+                            tutorialStep = -1
+                            store.tutorialCompleted = true
+                        } else tutorialStep++
+                    }
                 }, onSkip = {
                     tutorialStep = -1
                     store.tutorialCompleted = true
@@ -267,13 +270,17 @@ private fun UltimateApp(
                         textAlign = TextAlign.Center
                     )
                     Spacer(Modifier.height(14.dp))
-                    BoardGrid(
-                        game = session.game,
-                        enabled = !thinking && !session.game.result.isFinished,
-                        onMove = { move -> session.play(move)?.let(::update) }
-                    )
-                    MoveFocus(session.game, !thinking && !session.game.result.isFinished) { move ->
-                        session.play(move)?.let(::update)
+                    val snapshot = session
+                    val playable = foreground && !thinking && !snapshot.game.result.isFinished
+                    val playCurrent: (Move) -> Unit = { move ->
+                        if (playable && session == snapshot) session.play(move)?.let(::update)
+                    }
+                    BoardGrid(game = snapshot.game, enabled = playable, onMove = playCurrent)
+                    androidx.compose.runtime.key(snapshot.gameId) {
+                        MoveFocus(snapshot.game, playable, onMove = playCurrent)
+                    }
+                    if (snapshot.game.macroWinningLine != null) {
+                        Text("Stars mark the whole-match winning boards.", style = MaterialTheme.typography.bodySmall)
                     }
                     Spacer(Modifier.height(16.dp))
                     Text(

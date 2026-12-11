@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -60,13 +61,21 @@ internal fun MoveFocus(game: Game, enabled: Boolean, onMove: (Move) -> Unit) {
                             modifier = Modifier.weight(1f).heightIn(min = 68.dp)
                                 .then(if (selected == move) Modifier.border(3.dp,
                                     MaterialTheme.colorScheme.primary, shape) else Modifier)
-                                .semantics { contentDescription = label },
+                                .semantics {
+                                    contentDescription = label
+                                    if (selected == move) stateDescription = "Preview selected"
+                                },
                             shape = shape, contentPadding = PaddingValues(4.dp)
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(game.cells[board][cell]?.name ?: "+", fontWeight = FontWeight.Bold)
                                 destination?.let {
-                                    Text(it.description(), style = MaterialTheme.typography.labelSmall,
+                                    val short = when (it) {
+                                        is MoveDestination.Forced -> boardPositions[it.board]
+                                        is MoveDestination.FreeChoice -> "Free choice"
+                                        is MoveDestination.Finished -> "Match ends"
+                                    }
+                                    Text(short, style = MaterialTheme.typography.labelSmall,
                                         textAlign = TextAlign.Center)
                                 }
                             }

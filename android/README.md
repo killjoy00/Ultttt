@@ -28,3 +28,7 @@ Open the \`android/\` directory in Android Studio, or use the Android CI workflo
 Run unit tests and a debug build with \`gradle -p android testDebugUnitTest assembleDebug\` on a build environment with the Android SDK installed. GitHub Actions produces an installable debug APK for internal device testing. Do not upload the unsigned debug APK as the final production release.
 
 The Swift app and iOS CI are unchanged.
+
+## Mobile gameplay and resume
+
+Focus is optional: inspect a legal move's destination in larger cells, then use Play selected to commit. The overview stays one-tap. How to play opens isolated interactive lessons with actual rules-engine positions. Local replay highlights the first forced-to-free transition and match ending. Online games refresh on foreground return, list actionable turns first, and require a confirmed snapshot after an uncertain move. Finished Android matches offer a new invitation code, not an automatic Game Center-style rematch. No cross-platform games are implied.

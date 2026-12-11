@@ -26,6 +26,19 @@ class MovePreviewTest {
         assertEquals(cells, game.cells)
     }
 
+    @Test fun drawnDestinationAndFinalDraw() {
+        val draw = listOf(Mark.X, Mark.O, Mark.X, Mark.X, Mark.O, Mark.O, Mark.O, Mark.X, Mark.X)
+        val free = Game(cells = List(9) { if (it == 4) draw else List(9) { null } }, forcedBoard = 0)
+        assertEquals(MoveDestination.FreeChoice(listOf(0, 1, 2, 3, 5, 6, 7, 8)),
+            free.destinationAfter(Move(0, 4)))
+        val almostDrawn = Game(cells = List(9) { board ->
+            if (board == 8) draw.mapIndexed { index, mark -> if (index == 8) null else mark }
+            else draw
+        }, forcedBoard = 8)
+        assertEquals(MoveDestination.Finished(Outcome.DRAW), almostDrawn.destinationAfter(Move(8, 8)))
+        assertNull(almostDrawn.macroWinningLine)
+    }
+
     @Test fun macroWinOverridesDestination() {
         val cells = List(9) { board -> List<Mark?>(9) { cell ->
             if ((board in 0..1 && cell in 0..2) || (board == 2 && cell in 0..1)) Mark.X else null

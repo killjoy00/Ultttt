@@ -24,8 +24,11 @@ struct ContentView: View {
             !session.isThinking && (session.mode != .solo || session.game.currentPlayer == .x)
     }
 
-    private func playMove(board: Int, cell: Int) {
-        guard canPlay, displayedGame.canPlay(Move(board: board, cell: cell)) else { return }
+    private var boardContext: String { gameCenter.currentMatch?.matchID ?? session.gameID.uuidString }
+
+    private func playMove(board: Int, cell: Int, snapshot: UltimateGame, context: String) {
+        guard canPlay, boardContext == context, displayedGame == snapshot,
+              displayedGame.canPlay(Move(board: board, cell: cell)) else { return }
         if online { gameCenter.submitMove(board: board, cell: cell) }
         else { session.play(board: board, cell: cell) }
     }
@@ -37,10 +40,20 @@ struct ContentView: View {
                 modeControls
                 turnPanel
 
-                UltimateBoardView(game: displayedGame, canInteract: canPlay, onSelect: playMove)
-                    .padding(.vertical, 2)
-                MoveFocusView(game: displayedGame, canInteract: canPlay, onPlay: playMove)
-                    .id(gameCenter.currentMatch?.matchID ?? "local")
+                let snapshot = displayedGame
+                let context = boardContext
+                UltimateBoardView(game: snapshot, canInteract: canPlay) { board, cell in
+                    playMove(board: board, cell: cell, snapshot: snapshot, context: context)
+                }
+                .padding(.vertical, 2)
+                MoveFocusView(game: snapshot, canInteract: canPlay) { board, cell in
+                    playMove(board: board, cell: cell, snapshot: snapshot, context: context)
+                }
+                .id(context)
+                if snapshot.macroWinningLine != nil {
+                    Text("Dashed outlines mark the whole-match winning boards.")
+                        .font(.caption).foregroundStyle(GameStyle.muted)
+                }
 
                 if !online {
                     scoreboard
@@ -488,7 +501,7 @@ struct UltimateBoardView: View {
                             cells: game.cells[index],
                             result: game.boardResults[index],
                             canInteract: canInteract && game.legalBoards.contains(index),
-                            isForced: game.legalBoards == [index],
+                            isForced: game.forcedBoard == index && game.legalBoards == [index],
                             macroWinner: game.macroWinningLine?.contains(index) == true,
                             destinationFor: { game.destination(after: Move(board: index, cell: $0)) },
                             highlightColor: GameStyle.color(for: game.currentPlayer),

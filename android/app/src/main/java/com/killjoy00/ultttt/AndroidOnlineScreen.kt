@@ -110,6 +110,7 @@ internal fun AndroidOnlineScreen(
             loading = false
             return@LaunchedEffect
         }
+        selected?.id?.let { blockedMatches = blockedMatches + it }
         while (true) {
             if (!busy) {
                 val epoch = generation
@@ -206,14 +207,22 @@ internal fun AndroidOnlineScreen(
                         "  ·  Move " + match.moves.size,
                     style = MaterialTheme.typography.bodyMedium
                 )
-                BoardGrid(
-                    game = match.game, enabled = canPlay,
-                    onMove = { move ->
-                        act(match.id) { if (!accept(service.playMove(match, move))) error("Unexpected match response") }
+                val playCurrent: (Move) -> Unit = { move ->
+                    val visible = selected
+                    if (foreground && !busy && match.id !in blockedMatches &&
+                        visible?.id == match.id && visible.moves == match.moves &&
+                        visible.canPlay(service.userId) && visible.game.canPlay(move)) {
+                        act(match.id) {
+                            check(accept(service.playMove(match, move))) { "Unexpected match response" }
+                        }
                     }
-                )
+                }
+                BoardGrid(game = match.game, enabled = canPlay, onMove = playCurrent)
                 androidx.compose.runtime.key(match.id) {
-                    MoveFocus(match.game, canPlay) { move -> act(match.id) { if (!accept(service.playMove(match, move))) error("Unexpected match response") } }
+                    MoveFocus(match.game, canPlay, onMove = playCurrent)
+                }
+                if (match.game.macroWinningLine != null) {
+                    Text("Stars mark the whole-match winning boards.", style = MaterialTheme.typography.bodySmall)
                 }
                 if (match.isFinished) {
                     OutlinedButton(onClick = { act { accept(service.createMatch()) } },
