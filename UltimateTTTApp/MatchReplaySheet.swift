@@ -168,10 +168,18 @@ struct MatchReplaySheet: View {
             }
         }
 
-        // Show a few actual pivotal events, not fabricated AI assessments.
-        if found.count <= 3 { return found }
-        let selected = [found[0], found[found.count / 2], found[found.count - 1]]
-        return Array(Dictionary(grouping: selected, by: \.turn).values.compactMap(\.first))
-            .sorted { $0.turn < $1.turn }
+        // Preserve the actual match outcome when the last move also claims a mini-board.
+        var selected: [ReplayMoment] = []
+        if game.result.isFinished, let terminal = found.last { selected.append(terminal) }
+        if let released = game.firstReleasedTurn,
+           !selected.contains(where: { $0.turn == released }) {
+            selected.append(ReplayMoment(turn: released, label: "Opponent gets free choice"))
+        }
+        if let claim = found.first(where: { candidate in
+            !selected.contains(where: { $0.turn == candidate.turn })
+        }) {
+            selected.append(claim)
+        }
+        return selected.sorted { $0.turn < $1.turn }
     }
 }

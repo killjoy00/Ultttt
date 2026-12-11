@@ -128,9 +128,9 @@ private fun UltimateApp(
     }
 
     // Only computers play O, and invalidated effects never submit stale moves.
-    LaunchedEffect(session.game.moves, session.mode, session.difficulty) {
+    LaunchedEffect(session.game.moves, session.mode, session.difficulty, tutorialStep, showOnline, replaying) {
         val snapshot = session
-        if (snapshot.mode == GameMode.SOLO &&
+        if (tutorialStep < 0 && !showOnline && !replaying && snapshot.mode == GameMode.SOLO &&
             snapshot.game.currentPlayer == Mark.O &&
             snapshot.game.result == Outcome.ONGOING
         ) {
@@ -175,7 +175,17 @@ private fun UltimateApp(
         // Android's gesture/navigation bar on edge-to-edge devices.
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Surface(modifier = Modifier.weight(1f), color = scheme.background) {
-            if (showOnline) {
+            if (tutorialStep >= 0) {
+                PracticeScreen(tutorialStep, onNext = {
+                    if (tutorialStep == 2) {
+                        tutorialStep = -1
+                        store.tutorialCompleted = true
+                    } else tutorialStep++
+                }, onSkip = {
+                    tutorialStep = -1
+                    store.tutorialCompleted = true
+                })
+            } else if (showOnline) {
                 AndroidOnlineScreen(onlineService, playGames, onExit = { showOnline = false })
             } else if (replaying) {
                 val replay = Game.replay(session.game.moves.take(replayIndex)) ?: Game()
@@ -201,6 +211,16 @@ private fun UltimateApp(
                         OutlinedButton(onClick = {
                             replayIndex = (replayIndex + 1).coerceAtMost(session.game.moves.size)
                         }) { Text("Next") }
+                    }
+                    session.game.firstReleasedTurn?.let { released ->
+                        TextButton(onClick = { replayIndex = released }) {
+                            Text("Move " + released + " · opponent gets free choice")
+                        }
+                    }
+                    if (session.game.result.isFinished) {
+                        TextButton(onClick = { replayIndex = session.game.moves.size }) {
+                            Text("Move " + session.game.moves.size + " · match ends")
+                        }
                     }
                     Button(onClick = { replaying = false }) { Text("Back to game") }
                 }
@@ -230,7 +250,7 @@ private fun UltimateApp(
                         if (session.game.result.isFinished) "Start another game or replay your moves."
                         else if (forcedDestination != null &&
                             session.game.legalBoards.size == 1) {
-                            "Play in highlighted board " + (forcedDestination + 1)
+                            "Play in the " + boardPositions[forcedDestination] + " board."
                         } else "Free choice: play in any open board.",
                         style = MaterialTheme.typography.bodySmall,
                         textAlign = TextAlign.Center
@@ -454,44 +474,13 @@ private fun UltimateApp(
             }
         )
 
-        if (tutorialStep >= 0) {
-            val titles = listOf("Nine boards. One big win.", "Your move chooses their board.", "Win three boards in a row.")
-            val explanations = listOf(
-                "Ultimate Tic/Tac/Toe is nine small games in one. Tap any open square to place your X.",
-                "The square you choose sends the other player to the matching mini-board. That board has an outline in the next player's color.",
-                "Win a mini-board with three in a row. Win three mini-boards in a row to take the whole game. If your destination is already finished, you may play in any unfinished board."
-            )
-            AlertDialog(
-                onDismissRequest = { tutorialStep = -1; store.tutorialCompleted = true },
-                title = { Text(titles[tutorialStep]) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(explanations[tutorialStep])
-                        Text("Step " + (tutorialStep + 1) + " of 3",
-                            style = MaterialTheme.typography.labelSmall)
-                    }
-                },
-                confirmButton = {
-                    Button(onClick = {
-                        if (tutorialStep == 2) {
-                            tutorialStep = -1
-                            store.tutorialCompleted = true
-                        } else tutorialStep++
-                    }) { Text(if (tutorialStep == 2) "Let's play" else "Next") }
-                },
-                dismissButton = {
-                    TextButton(onClick = { tutorialStep = -1; store.tutorialCompleted = true }) {
-                        Text("Skip · Play now")
-                    }
-                }
-            )
-        }
+
     }
     }
 }
 
 @Composable
-internal fun BoardGrid(game: Game, enabled: Boolean, onMove: (Move) -> Unit) {
+internal fun BoardGrid(game: Game, enabled: Boolean, allowedMoves: Set<Move>? = null, onMove: (Move) -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth().aspectRatio(1f)
             .semantics { contentDescription = "Ultimate Tic Tac Toe board" },
@@ -505,6 +494,7 @@ internal fun BoardGrid(game: Game, enabled: Boolean, onMove: (Move) -> Unit) {
                         boardIndex = index,
                         game = game,
                         enabled = enabled,
+                        allowedMoves = allowedMoves,
                         onMove = onMove,
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
@@ -516,7 +506,7 @@ internal fun BoardGrid(game: Game, enabled: Boolean, onMove: (Move) -> Unit) {
 
 @Composable
 private fun MiniBoard(
-    boardIndex: Int, game: Game, enabled: Boolean,
+    boardIndex: Int, game: Game, enabled: Boolean, allowedMoves: Set<Move>?,
     onMove: (Move) -> Unit, modifier: Modifier = Modifier
 ) {
     val status = game.boardResults[boardIndex]
@@ -556,7 +546,8 @@ private fun MiniBoard(
                     for (column in 0..2) {
                         val cellIndex = row * 3 + column
                         val mark = game.cells[boardIndex][cellIndex]
-                        val canTap = enabled && available && mark == null
+                        val canTap = enabled && available && mark == null &&
+                            (allowedMoves == null || Move(boardIndex, cellIndex) in allowedMoves)
                         val lastMove = game.moves.lastOrNull() == Move(boardIndex, cellIndex)
                         val destination = if (canTap) game.destinationAfter(Move(boardIndex, cellIndex)) else null
                         val bg = if (status.isFinished) boardFill
