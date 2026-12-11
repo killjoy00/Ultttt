@@ -36,6 +36,7 @@ struct MoveFocusView: View {
     let canInteract: Bool
     let onPlay: (Int, Int) -> Void
 
+    @ScaledMetric(relativeTo: .caption2) private var cellHeight: CGFloat = 68
     @State private var expanded = false
     @State private var boardChoice: Int?
     @State private var selection: Move?
@@ -93,7 +94,7 @@ struct MoveFocusView: View {
                                             .multilineTextAlignment(.center)
                                     }
                                 }
-                                .frame(maxWidth: .infinity, minHeight: 60)
+                                .frame(maxWidth: .infinity, minHeight: cellHeight)
                                 .padding(4)
                                 .background(GameStyle.cell, in: RoundedRectangle(cornerRadius: 8))
                                 .overlay(RoundedRectangle(cornerRadius: 8)
@@ -135,9 +136,16 @@ struct MoveFocusView: View {
                             self.selection = nil
                             onPlay(selection.board, selection.cell)
                         } label: {
-                            Text("Play selected square").frame(maxWidth: .infinity, minHeight: 44)
+                            Text("Play selected square")
+                                .font(.subheadline.weight(.semibold))
+                                .multilineTextAlignment(.center)
+                                .foregroundStyle(GameStyle.onAccent)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .background(GameStyle.x, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.plain)
                         .accessibilityIdentifier("focus-commit")
                     }
                 }
