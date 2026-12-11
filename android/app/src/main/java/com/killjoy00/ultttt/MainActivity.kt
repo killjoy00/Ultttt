@@ -73,6 +73,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var monetization: AndroidMonetization
     private lateinit var playGames: AndroidPlayGames
     private lateinit var onlineService: OnlineMatchService
+    private var foreground by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,7 +84,17 @@ class MainActivity : ComponentActivity() {
         playGames = AndroidPlayGames(this)
         playGames.refreshAuthentication()
         onlineService = OnlineMatchService(applicationContext)
-        setContent { UltimateApp(store, monetization, playGames, onlineService) }
+        setContent { UltimateApp(store, monetization, playGames, onlineService, foreground) }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        foreground = true
+    }
+
+    override fun onStop() {
+        foreground = false
+        super.onStop()
     }
 
     override fun onResume() {
@@ -101,7 +112,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun UltimateApp(
     store: LocalSessionStore, monetization: AndroidMonetization, playGames: AndroidPlayGames,
-    onlineService: OnlineMatchService
+    onlineService: OnlineMatchService, foreground: Boolean
 ) {
     var session by remember { mutableStateOf(store.load()) }
     var appearance by remember { mutableStateOf(store.appearance) }
@@ -128,9 +139,9 @@ private fun UltimateApp(
     }
 
     // Only computers play O, and invalidated effects never submit stale moves.
-    LaunchedEffect(session.game.moves, session.mode, session.difficulty, tutorialStep, showOnline, replaying) {
+    LaunchedEffect(session.game.moves, session.mode, session.difficulty, tutorialStep, showOnline, replaying, foreground) {
         val snapshot = session
-        if (tutorialStep < 0 && !showOnline && !replaying && snapshot.mode == GameMode.SOLO &&
+        if (foreground && tutorialStep < 0 && !showOnline && !replaying && snapshot.mode == GameMode.SOLO &&
             snapshot.game.currentPlayer == Mark.O &&
             snapshot.game.result == Outcome.ONGOING
         ) {
@@ -186,7 +197,7 @@ private fun UltimateApp(
                     store.tutorialCompleted = true
                 })
             } else if (showOnline) {
-                AndroidOnlineScreen(onlineService, playGames, onExit = { showOnline = false })
+                AndroidOnlineScreen(onlineService, playGames, foreground, onExit = { showOnline = false })
             } else if (replaying) {
                 val replay = Game.replay(session.game.moves.take(replayIndex)) ?: Game()
                 Column(

@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -42,6 +43,7 @@ import java.util.Locale
 internal fun AndroidOnlineScreen(
     service: OnlineMatchService,
     playGames: AndroidPlayGames,
+    foreground: Boolean,
     onExit: () -> Unit
 ) {
     val context = LocalContext.current
@@ -53,48 +55,94 @@ internal fun AndroidOnlineScreen(
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var refreshNumber by remember { mutableIntStateOf(0) }
+    var generation by remember { mutableIntStateOf(0) }
+    var refreshError by remember { mutableStateOf<String?>(null) }
+    var blockedMatches by remember { mutableStateOf(emptySet<String>()) }
 
-    fun accept(updated: OnlineMatch) {
+    fun accept(updated: OnlineMatch): Boolean {
+        val previous = selected?.takeIf { it.id == updated.id }
+            ?: matches.firstOrNull { it.id == updated.id }
+        if (previous != null && !updated.canReplace(previous)) return false
         selected = updated
-        matches = (listOf(updated) + matches.filterNot { it.id == updated.id })
+        matches = listOf(updated) + matches.filterNot { it.id == updated.id }
+        blockedMatches = blockedMatches - updated.id
         if (updated.didWin(service.userId)) playGames.recordOnlineWin(updated.id)
+        return true
     }
 
-    fun act(block: suspend () -> Unit) {
+    fun act(matchToRefresh: String? = null, block: suspend () -> Unit) {
         if (busy) return
+        generation++
         busy = true
+        error = null
         scope.launch {
             try {
                 block()
-                error = null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (failure: Exception) {
                 error = failure.localizedMessage ?: "Couldn't reach the online game service."
+                // The write may have succeeded despite a lost response. Never retry blindly.
+                if (matchToRefresh != null) {
+                    blockedMatches = blockedMatches + matchToRefresh
+                    error = "Move response was not confirmed. Refresh before playing again."
+                    try {
+                        val current = service.getMatch(matchToRefresh)
+                        if (current != null && accept(current)) {
+                            error = "Move response was not confirmed. The latest board is loaded."
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // Keep this match blocked until an authoritative refresh succeeds.
+                    }
+                }
             } finally {
                 busy = false
             }
         }
     }
 
-    // Poll while the online screen is visible. Android Play Games no longer
-    // supplies turn notifications; the player can also tap Refresh.
-    LaunchedEffect(service.isConfigured, refreshNumber) {
-        if (!service.isConfigured) {
+    // Refresh immediately on return to foreground. Discard snapshots superseded
+    // by a mutation or user selection, including polls already in flight.
+    LaunchedEffect(service.isConfigured, refreshNumber, foreground) {
+        if (!service.isConfigured || !foreground) {
             loading = false
             return@LaunchedEffect
         }
         while (true) {
-            try {
-                val fetched = service.listMatches()
-                matches = fetched
-                selected?.let { old ->
-                    val current = fetched.firstOrNull { it.id == old.id } ?: service.getMatch(old.id)
-                    if (current != null) {
-                        selected = current
-                        if (current.didWin(service.userId)) playGames.recordOnlineWin(current.id)
+            if (!busy) {
+                val epoch = generation
+                val selectedId = selected?.id
+                try {
+                    val fetched = service.listMatches()
+                    val current = selectedId?.let { id ->
+                        fetched.firstOrNull { it.id == id } ?: service.getMatch(id)
+                    }
+                    if (epoch == generation && !busy) {
+                        matches = fetched.map { fresh ->
+                            val previous = matches.firstOrNull { it.id == fresh.id }
+                            if (previous == null || fresh.canReplace(previous)) fresh else previous
+                        }
+                        if (selectedId != null && selected?.id == selectedId) {
+                            if (current == null || !accept(current)) {
+                                blockedMatches = blockedMatches + selectedId
+                                refreshError = "Couldn't confirm the latest match. Refresh to continue."
+                            } else {
+                                refreshError = null
+                            }
+                        } else {
+                            refreshError = null
+                        }
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    if (epoch == generation) {
+                        refreshError = "Couldn't refresh games. Showing last known state."
+                        if (selectedId != null) blockedMatches = blockedMatches + selectedId
                     }
                 }
-            } catch (failure: Exception) {
-                error = failure.localizedMessage ?: "Unable to refresh online games."
             }
             loading = false
             delay(15000)
@@ -122,13 +170,14 @@ internal fun AndroidOnlineScreen(
         }
 
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        refreshError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (loading) Text("Connecting to online games…")
 
         if (selected != null) {
             val match = requireNotNull(selected)
             val myMark = match.myMark(service.userId)
-            val canPlay = !busy && match.canPlay(service.userId)
-            TextButton(onClick = { selected = null }) { Text("Back to my matches") }
+            val canPlay = !busy && foreground && match.id !in blockedMatches && match.canPlay(service.userId)
+            TextButton(onClick = { generation++; selected = null; error = null }, enabled = !busy) { Text("Back to my matches") }
             if (match.isWaiting) {
                 Text("Waiting for another player to join.")
                 Text("Share this invitation code:", fontWeight = FontWeight.SemiBold)
@@ -145,6 +194,8 @@ internal fun AndroidOnlineScreen(
                             match.winner == "DRAW" -> "It's a draw."
                             else -> "Match finished."
                         }
+                        busy -> "Sending move…"
+                        match.id in blockedMatches -> "Refresh required"
                         canPlay -> "Your turn — " + (myMark?.name ?: "")
                         else -> "Opponent's turn"
                     },
@@ -158,14 +209,21 @@ internal fun AndroidOnlineScreen(
                 BoardGrid(
                     game = match.game, enabled = canPlay,
                     onMove = { move ->
-                        act { accept(service.playMove(match, move)) }
+                        act(match.id) { if (!accept(service.playMove(match, move))) error("Unexpected match response") }
                     }
                 )
                 androidx.compose.runtime.key(match.id) {
-                    MoveFocus(match.game, canPlay) { move -> act { accept(service.playMove(match, move)) } }
+                    MoveFocus(match.game, canPlay) { move -> act(match.id) { if (!accept(service.playMove(match, move))) error("Unexpected match response") } }
                 }
-                if (!canPlay && !match.isFinished) {
-                    Text("Open this screen again later to check for their move.")
+                if (match.isFinished) {
+                    OutlinedButton(onClick = { act { accept(service.createMatch()) } },
+                        enabled = !busy) { Text("Start new invitation") }
+                    Text("Share a new code with your opponent to play again.",
+                        style = MaterialTheme.typography.bodySmall)
+                } else if (match.id in blockedMatches) {
+                    Text("Refresh to confirm the latest board before making another move.")
+                } else if (!busy && !match.canPlay(service.userId)) {
+                    Text("This game will refresh while you're here. Return anytime to check their move.")
                 }
             }
             OutlinedButton(
@@ -200,8 +258,14 @@ internal fun AndroidOnlineScreen(
 
             if (matches.isNotEmpty()) {
                 Spacer(Modifier.height(4.dp))
-                Text("My games", style = MaterialTheme.typography.titleLarge)
-                matches.forEach { match ->
+                val actionable = matches.count { it.canPlay(service.userId) }
+                Text("My games · " + actionable + " your turn", style = MaterialTheme.typography.titleLarge)
+                matches.sortedBy { when {
+                    it.canPlay(service.userId) -> 0
+                    it.isWaiting -> 1
+                    it.isFinished -> 3
+                    else -> 2
+                } }.forEach { match ->
                     val turn = when {
                         match.isWaiting -> "Waiting for an opponent"
                         match.isFinished -> if (match.didWin(service.userId)) "You won"
@@ -210,8 +274,8 @@ internal fun AndroidOnlineScreen(
                         else -> "Opponent's turn"
                     }
                     OutlinedButton(
-                        onClick = { selected = match },
-                        modifier = Modifier.fillMaxWidth()
+                        onClick = { generation++; selected = match; error = null; blockedMatches = blockedMatches + match.id; refreshNumber++ },
+                        enabled = !busy, modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(horizontalAlignment = Alignment.Start) {
                             Text(turn, fontWeight = FontWeight.SemiBold)
@@ -230,6 +294,6 @@ internal fun AndroidOnlineScreen(
                 Text("Refresh my games")
             }
         }
-        TextButton(onClick = onExit) { Text("Back to local game") }
+        TextButton(onClick = onExit, enabled = !busy) { Text("Back to local game") }
     }
 }

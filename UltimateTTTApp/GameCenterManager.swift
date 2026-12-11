@@ -12,10 +12,13 @@ final class GameCenterManager: NSObject, ObservableObject {
     @Published private(set) var localMark: Mark?
     @Published private(set) var isMyTurn = false
     @Published private(set) var isSubmitting = false
+    @Published private(set) var isRefreshing = false
+    @Published private(set) var needsRefresh = false
     @Published private(set) var isRematching = false
     @Published private(set) var yourTurnCount = 0
     @Published var errorMessage: String?
 
+    private var loadGeneration = 0
     private var didConfigureAuthentication = false
     private var showMatchmakerWhenReady = false
     let achievements = AchievementTracker()
@@ -23,7 +26,7 @@ final class GameCenterManager: NSObject, ObservableObject {
 
     var isOnline: Bool { currentMatch != nil }
     var canPlay: Bool {
-        isOnline && isAuthenticated && isMyTurn && !isSubmitting
+        isOnline && isAuthenticated && isMyTurn && !isSubmitting && !isRefreshing && !isRematching && !needsRefresh
             && game?.result == .ongoing && currentMatch?.status == .open
     }
 
@@ -115,18 +118,18 @@ final class GameCenterManager: NSObject, ObservableObject {
 
     func rematch() {
         guard let matchID = currentMatch?.matchID,
-              currentMatch?.status == .ended, !isRematching else { return }
+              currentMatch?.status == .ended, !isRematching, !isSubmitting, !isRefreshing else { return }
         isRematching = true
         Task {
             defer { isRematching = false }
             do {
                 let match = try await GKTurnBasedMatch.load(withID: matchID)
                 guard match.status == .ended else {
-                    await loadMatch(id: matchID)
+                    if currentMatch?.matchID == matchID { await loadMatch(id: matchID) }
                     return
                 }
                 let next = try await match.rematch()
-                await loadMatch(id: next.matchID)
+                if currentMatch?.matchID == matchID { await loadMatch(id: next.matchID) }
                 refreshTurnCounts()
             } catch {
                 errorMessage = error.localizedDescription
@@ -135,6 +138,8 @@ final class GameCenterManager: NSObject, ObservableObject {
     }
 
     func closeOnlineBoard() {
+        loadGeneration += 1
+        needsRefresh = false
         currentMatch = nil
         game = nil
         localMark = nil
@@ -144,8 +149,13 @@ final class GameCenterManager: NSObject, ObservableObject {
     }
 
     func refresh() {
-        guard let id = currentMatch?.matchID else { return }
-        Task { await loadMatch(id: id) }
+        guard !isSubmitting, !isRematching, !isRefreshing, let id = currentMatch?.matchID else { return }
+        isRefreshing = true
+        Task {
+            defer { isRefreshing = false }
+            guard currentMatch?.matchID == id else { return }
+            await loadMatch(id: id)
+        }
     }
 
     func submitMove(board: Int, cell: Int) {
@@ -161,7 +171,10 @@ final class GameCenterManager: NSObject, ObservableObject {
                 guard payload.game == visibleGame,
                       match.status == .open,
                       match.currentParticipant?.player?.gamePlayerID == GKLocalPlayer.local.gamePlayerID else {
-                    await loadMatch(id: id)
+                    if currentMatch?.matchID == id {
+                        needsRefresh = true
+                        await loadMatch(id: id)
+                    }
                     errorMessage = "This match changed. Its latest moves have been loaded."
                     return
                 }
@@ -201,7 +214,10 @@ final class GameCenterManager: NSObject, ObservableObject {
                         match: updated
                     )
                 }
-                await loadMatch(id: id)
+                if currentMatch?.matchID == id {
+                    needsRefresh = true
+                    await loadMatch(id: id)
+                }
                 if next.result.isFinished {
                     GameFeedback.shared.play(.gameWon)
                 } else if previousBoard == .ongoing && next.boardResults[board].isFinished {
@@ -212,7 +228,10 @@ final class GameCenterManager: NSObject, ObservableObject {
                 refreshTurnCounts()
             } catch {
                 errorMessage = error.localizedDescription
-                await loadMatch(id: id)
+                if currentMatch?.matchID == id {
+                    needsRefresh = true
+                    await loadMatch(id: id)
+                }
             }
         }
     }
@@ -232,9 +251,16 @@ final class GameCenterManager: NSObject, ObservableObject {
     }
 
     private func loadMatch(id: String) async {
+        loadGeneration += 1
+        let request = loadGeneration
         do {
             let match = try await GKTurnBasedMatch.load(withID: id)
             let payload = try TurnBasedPayload.decoded(from: try await match.loadMatchData())
+            guard request == loadGeneration else { return }
+            if currentMatch?.matchID == id, let game {
+                guard payload.game.moves.starts(with: game.moves),
+                      currentMatch?.status != .ended || match.status == .ended else { return }
+            }
             guard match.participants.count == 2,
                   let index = match.participants.firstIndex(where: {
                       $0.player?.gamePlayerID == GKLocalPlayer.local.gamePlayerID
@@ -244,6 +270,7 @@ final class GameCenterManager: NSObject, ObservableObject {
             }
             currentMatch = match
             game = payload.game
+            needsRefresh = false
             localMark = index == 0 ? .x : .o
             isMyTurn = match.status == .open &&
                 match.currentParticipant?.player?.gamePlayerID == GKLocalPlayer.local.gamePlayerID
@@ -252,7 +279,10 @@ final class GameCenterManager: NSObject, ObservableObject {
             }
             refreshTurnCounts()
         } catch {
-            errorMessage = error.localizedDescription
+            if request == loadGeneration {
+                if currentMatch?.matchID == id { needsRefresh = true }
+                errorMessage = error.localizedDescription
+            }
         }
     }
 

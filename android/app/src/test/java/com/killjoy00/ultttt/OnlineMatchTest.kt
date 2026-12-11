@@ -39,6 +39,20 @@ class OnlineMatchTest {
         assertFalse(match(status = "finished", winner = "DRAW").didWin(alice))
     }
 
+    @Test fun staleOrDivergentSnapshotsCannotReplaceAcceptedMoves() {
+        val earlier = match()
+        val accepted = match(moves = listOf(Move(4, 2)))
+        assertTrue(accepted.canReplace(earlier))
+        assertFalse(earlier.canReplace(accepted))
+        assertFalse(match(moves = listOf(Move(4, 0))).canReplace(accepted))
+        assertFalse(accepted.copy(id = "different").canReplace(accepted))
+        assertFalse(match(status = "waiting").canReplace(earlier))
+        val finished = accepted.copy(status = "finished", winner = "X")
+        assertFalse(accepted.canReplace(finished))
+        assertFalse(finished.copy(winner = "O").canReplace(finished))
+        assertTrue(finished.canReplace(finished))
+    }
+
     @Test fun corruptedHistoryNeverBecomesPlayable() {
         val broken = match(moves = listOf(Move(4, 0), Move(1, 2)))
         assertThrows(IllegalArgumentException::class.java) { broken.game }

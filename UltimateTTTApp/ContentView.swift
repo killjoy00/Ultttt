@@ -305,6 +305,8 @@ struct ContentView: View {
 
     private var statusTitle: String {
         if online && gameCenter.isSubmitting { return "Sending move…" }
+        if online && gameCenter.isRefreshing { return "Refreshing match…" }
+        if online && gameCenter.needsRefresh { return "Refresh required" }
         if online && gameCenter.currentMatch?.status == .ended && !displayedGame.result.isFinished {
             return "Match ended"
         }
@@ -328,6 +330,9 @@ struct ContentView: View {
         }
         if online && gameCenter.currentMatch?.status == .ended {
             return "Open your matches or return to a local game."
+        }
+        if online && gameCenter.needsRefresh {
+            return "Refresh to confirm the latest board before playing."
         }
         if online && !gameCenter.isMyTurn {
             return "Your opponent has the next move."
@@ -408,7 +413,7 @@ struct ContentView: View {
                         enabled: !gameCenter.isRematching
                     ) { gameCenter.rematch() }
                 } else {
-                    actionButton("Refresh", icon: "arrow.clockwise", prominent: false, enabled: true) {
+                    actionButton(gameCenter.isRefreshing ? "Refreshing…" : "Refresh", icon: "arrow.clockwise", prominent: false, enabled: !gameCenter.isSubmitting && !gameCenter.isRefreshing) {
                         gameCenter.refresh()
                         gameCenter.refreshTurnCounts()
                     }

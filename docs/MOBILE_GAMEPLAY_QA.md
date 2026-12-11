@@ -1,0 +1,19 @@
+# Mobile gameplay pass — acceptance
+
+This PR is development-only. Preserve the separately uploaded iOS 1.0.1 (100012); no signing, distribution, store changes, privacy changes, or backend deployment.
+
+## Automated gate
+- Swift package rules tests and unsigned iOS build; Android unit tests, debug APK, optimized AAB; board contrast QA; Neon API and SQL smoke tests (isolated service, not production).
+- Preview matches a copied rules-engine move, never mutates the original, handles illegal moves, self-closing destinations, drawn/closed destinations, macro win, and ended games.
+- The Android lessons replay legal histories; Swift mirrors both fixture histories. Replay turning points come from actual forced-to-free transitions.
+- Delayed/older match snapshots cannot overwrite accepted moves; existing expected-moves server validation remains unchanged.
+
+## Device acceptance (not satisfied by a build)
+- Both themes, narrow phones, maximum text size, VoiceOver/TalkBack. Board remains visible in overview; Focus tap previews only; Play selected applies one legal move; verify mini-board lines and whole-match markers, last move, and explicit free choice.
+- Opening, forced turns, closed destination, macro win and draw; all local modes. Inspect Focus then leave, undo, new game, let the AI play, change matches; old selections cannot submit. Verify offline save and duplicate taps.
+- Fresh Android install: complete each lesson, restart, skip, replay via How to play. Verify local game, scores, achievements, and online state are untouched; no banner on practice screen. Preserve existing iOS tutorial.
+- Two real Game Center accounts: your-turn count, invitations, resume, background/foreground, stale move, refresh, completed match and rematch; verify no unexpected reopening after returning to local game.
+- Two Android installations: invite, join, actionable sorting, foreground refresh, stale/duplicate attempts, connectivity interruption during submission, ended game and new invitation (not an automatic rematch). Check one win credit and local game isolation.
+- Android backend and Game Center are separate; no cross-platform match, new identity system, or push notification claim.
+
+Manual AdMob consent-message coverage and Apple nutrition-label review are separate from this PR. Do not submit a store build without owner approval.
