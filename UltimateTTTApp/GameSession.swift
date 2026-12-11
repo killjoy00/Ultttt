@@ -25,6 +25,7 @@ final class GameSession: ObservableObject {
     @Published private(set) var isThinking = false
 
     private let storageKey = "ultimate-ttt-session-v1"
+    private let storage: UserDefaults
     private(set) var gameID = UUID()
     private var achievementCreditedForCurrentGame = false
     var onSoloWin: (() -> Void)?
@@ -40,8 +41,9 @@ final class GameSession: ObservableObject {
         var savedGameID: UUID? = nil
     }
 
-    init() {
-        if let data = UserDefaults.standard.data(forKey: storageKey),
+    init(storage: UserDefaults = .standard) {
+        self.storage = storage
+        if let data = storage.data(forKey: storageKey),
            let saved = try? JSONDecoder().decode(SavedSession.self, from: data) {
             game = saved.game
             mode = saved.mode
@@ -223,7 +225,7 @@ final class GameSession: ObservableObject {
                                  creditedSoloWin: achievementCreditedForCurrentGame,
                                  savedGameID: gameID)
         if let data = try? JSONEncoder().encode(saved) {
-            UserDefaults.standard.set(data, forKey: storageKey)
+            storage.set(data, forKey: storageKey)
         }
     }
 }

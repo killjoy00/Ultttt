@@ -20,3 +20,8 @@ Manual AdMob consent-message coverage and Apple nutrition-label review are separ
 
 ## Local targeted verification (Dec 11, 2026)
 Compiled the unchanged Swift and Kotlin core rule/preview sources and Android lesson fixtures copied from GitHub and checked against their exact blob SHAs. Independent seeded harness exercised 128 complete games per platform, 69,443 legal previews each (61,176 forced; 7,840 free; 427 terminal including 61 draws), with identical counts and both lesson histories passing. This is not a substitute for complete CI or real-device UI testing.
+
+## Native UI acceptance automation
+- iOS: XCUITest in the existing visual QA workflow uses the actual ContentView with isolated DEBUG-only local storage. Normal and dark accessibility-large text; preview-only, commit once, ordinary board tap, forced board disabled controls, foreground return and relaunch persistence. XCResult includes screenshots. Existing contrast captures remain.
+- Android: Compose instrumentation on an isolated virtual phone; narrow 320 dp / 1.8x text and dark appearance, normal light appearance, previews and explicit commits, stale/cancelled selection, one-tap play, all three practice lessons, and skip. Uses production composables without ads, account sign-in or production API access.
+- These tests verify native UI interactions, not actual assistive-technology announcements or real Game Center / Android two-guest acceptance. Results must be read back at the candidate head.

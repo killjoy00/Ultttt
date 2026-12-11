@@ -6,28 +6,36 @@ on:
   pull_request:
     paths:
       - "UltimateTTTApp/**"
+      - "UITests/**"
+      - "project.yml"
       - ".github/workflows/board-contrast-qa.yml"
   push:
     branches: [main]
     paths:
       - "UltimateTTTApp/**"
+      - "UITests/**"
+      - "project.yml"
       - ".github/workflows/board-contrast-qa.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   screenshots:
-    name: iPhone light and dark board screenshots
-    runs-on: macos-15
+    name: iPhone board and Focus UI acceptance
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Select Xcode 26 (same as the established screenshot pipeline)
-        uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: "26"
+      - name: Verify Xcode and installed simulator runtime
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes
       - name: Install XcodeGen
         run: brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
       - name: Generate native iPhone app
@@ -56,8 +64,8 @@ jobs:
           entries=json.load(open(sys.argv[1]))["devices"]
           phones=[d for group in entries.values() for d in group
                   if d.get("isAvailable",True) and d["name"].startswith("iPhone")]
-          for name in ("iPhone 17 Pro","iPhone 17 Pro Max","iPhone 16 Pro",
-                       "iPhone 16 Pro Max"):
+          for name in ("iPhone 17e", "iPhone 16e", "iPhone SE (3rd generation)",
+                       "iPhone 17", "iPhone 16", "iPhone 17 Pro", "iPhone 16 Pro"):
               found=next((d for d in phones if d["name"]==name),None)
               if found:
                   print("udid="+found["udid"])
@@ -108,6 +116,29 @@ jobs:
           test -s screenshots/board-contrast-light.png
           test -s screenshots/board-contrast-dark.png
           echo "Screenshots captured from six legitimately won boards and the forced top-left board."
+      - name: Run native interaction and large-text acceptance
+        env:
+          UDID: ${{ steps.device.outputs.udid }}
+        run: |
+          set -euo pipefail
+          xcodebuild test \
+            -project UltimateTTT.xcodeproj \
+            -scheme UltimateTTT \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/ultttt-board-qa" \
+            -resultBundlePath "$RUNNER_TEMP/GameplayQA.xcresult" \
+            -parallel-testing-enabled NO \
+            -only-testing:UltimateTTTUITests \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Keep native UI results and attached screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ultttt-iOS-gameplay-ui-results
+          path: ${{ runner.temp }}/GameplayQA.xcresult
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Keep screenshots for visual review
         if: always()
         uses: actions/upload-artifact@v4

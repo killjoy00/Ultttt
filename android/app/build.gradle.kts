@@ -160,4 +160,8 @@ dependencies {
     // use a maintained Android variant instead of pulling an obsolete artifact.
     implementation("com.google.guava:guava:33.6.0-android")
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation(composeBom)
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

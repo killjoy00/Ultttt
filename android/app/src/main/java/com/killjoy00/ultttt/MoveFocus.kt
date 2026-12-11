@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -26,7 +27,7 @@ internal fun MoveFocus(game: Game, enabled: Boolean, onMove: (Move) -> Unit) {
     if (!enabled || board == null || game.result.isFinished) return
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(onClick = { expanded = !expanded; selected = null },
-            modifier = Modifier.fillMaxWidth()) {
+            modifier = Modifier.fillMaxWidth().testTag("focus-toggle")) {
             Text(if (expanded) "Close Focus" else "Focus · preview moves")
         }
         if (expanded) {
@@ -58,7 +59,7 @@ internal fun MoveFocus(game: Game, enabled: Boolean, onMove: (Move) -> Unit) {
                             (destination?.let { ", " + it.description() + ", preview only" } ?: ", unavailable")
                         OutlinedButton(
                             onClick = { selected = move }, enabled = destination != null,
-                            modifier = Modifier.weight(1f).heightIn(min = 68.dp)
+                            modifier = Modifier.weight(1f).heightIn(min = 68.dp).testTag("focus-$board-$cell")
                                 .then(if (selected == move) Modifier.border(3.dp,
                                     MaterialTheme.colorScheme.primary, shape) else Modifier)
                                 .semantics {
@@ -104,14 +105,15 @@ internal fun MoveFocus(game: Game, enabled: Boolean, onMove: (Move) -> Unit) {
                             }
                         }
                     }
-                    Text(destination.description(), fontWeight = FontWeight.Bold)
+                    Text(destination.description(), fontWeight = FontWeight.Bold,
+                        modifier = Modifier.testTag("focus-destination"))
                 }
                 Button(onClick = {
                     if (enabled && game.canPlay(move)) {
                         selected = null
                         onMove(move)
                     }
-                }, modifier = Modifier.fillMaxWidth()) { Text("Play selected square") }
+                }, modifier = Modifier.fillMaxWidth().testTag("focus-commit")) { Text("Play selected square") }
             }
         }
     }

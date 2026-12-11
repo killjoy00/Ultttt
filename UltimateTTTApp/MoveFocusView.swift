@@ -105,6 +105,7 @@ struct MoveFocusView: View {
                             .accessibilityLabel("\(BoardPosition.names[board]) board, \(BoardPosition.names[cell]) square, \(game.cells[board][cell]?.symbol ?? "empty")")
                             .accessibilityHint(destination.map { "\($0.description). Preview only." } ?? "Unavailable")
                             .accessibilityAddTraits(selection == move ? .isSelected : [])
+                            .accessibilityIdentifier("focus-\(board)-\(cell)")
                         }
                     }
                     if let selection, selection.board == board,
@@ -126,6 +127,7 @@ struct MoveFocusView: View {
                             .accessibilityHidden(true)
                             Text(destination.description)
                                 .font(.subheadline.bold())
+                                .accessibilityIdentifier("focus-destination")
                             Spacer(minLength: 0)
                         }
                         Button {
@@ -136,6 +138,7 @@ struct MoveFocusView: View {
                             Text("Play selected square").frame(maxWidth: .infinity, minHeight: 44)
                         }
                         .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("focus-commit")
                     }
                 }
             }

@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -46,7 +47,7 @@ internal fun PracticeScreen(step: Int, onNext: () -> Unit, onSkip: () -> Unit) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
             Text("Practice · " + (step + 1) + " of 3", style = MaterialTheme.typography.labelLarge)
-            TextButton(onClick = onSkip) { Text("Skip · Play now") }
+            TextButton(onClick = onSkip, modifier = Modifier.testTag("practice-skip")) { Text("Skip · Play now") }
         }
         Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(instruction, style = MaterialTheme.typography.bodyLarge)
@@ -58,7 +59,7 @@ internal fun PracticeScreen(step: Int, onNext: () -> Unit, onSkip: () -> Unit) {
                 Text("Play " + boardPositions[target.cell] + " square in " + boardPositions[target.board] + " board")
             }
         }
-        Button(onClick = onNext, enabled = complete, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = onNext, enabled = complete, modifier = Modifier.fillMaxWidth().testTag("practice-next")) {
             Text(if (step == 2) "Let's play" else "Next lesson")
         }
         TextButton(onClick = { game = PracticeLessons.initial(step) }) { Text("Restart lesson") }

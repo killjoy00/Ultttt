@@ -52,6 +52,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -575,6 +576,7 @@ private fun MiniBoard(
                                 .clip(RoundedCornerShape(3.dp)).background(bg)
                                 .then(if (lastMove) Modifier.border(1.5.dp,
                                     MaterialTheme.colorScheme.onSurface, RoundedCornerShape(3.dp)) else Modifier)
+                                .testTag("board-$boardIndex-cell-$cellIndex")
                                 .clickable(enabled = canTap) { onMove(Move(boardIndex, cellIndex)) }
                                 .semantics {
                                     contentDescription = boardPositions[boardIndex] + " board, " +

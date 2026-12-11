@@ -22,7 +22,9 @@ struct UltimateTTTApp: App {
     var body: some Scene {
         WindowGroup {
             #if DEBUG
-            if let scenario = Self.storeScreenshotScenario {
+            if ProcessInfo.processInfo.arguments.contains("-UltimateGameplayQA") {
+                GameplayQAHost()
+            } else if let scenario = Self.storeScreenshotScenario {
                 AppStoreScreenshotHost(scenario: scenario)
             } else {
                 normalGame
