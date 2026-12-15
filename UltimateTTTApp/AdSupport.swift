@@ -77,7 +77,8 @@ final class AdManager: ObservableObject {
             if adsAllowed { didPrepareAdConsent = true }
             await refreshAdAvailability()
         } catch {
-            errorMessage = error.localizedDescription
+            logger.error("Privacy options failed: \(error.localizedDescription, privacy: .private)")
+            privacyOptionsErrorMessage = "Advertising privacy choices are temporarily unavailable. Please try again."
         }
     }
 }
