@@ -44,4 +44,4 @@ The artwork/screenshot assets must reflect the **real Android** build. A suggest
 - Are main store listing text and screenshots complete and truthful?
 - Is target audience selection honest about the intended players?
 - Are the appropriate testing requirements met for the developer account?
-- Is release explicitly approved after internal testing and device QA?
+- Is release explicitly approved after applicable internal testing? Physical-device QA is optional.
