@@ -107,9 +107,7 @@ struct ContentView: View {
             RulesSheet()
         }
         .sheet(isPresented: $showingShop) {
-            if AppFeatureFlags.removeAdsAvailable {
-                RemoveAdsSheet(purchases: purchases, ads: ads)
-            }
+            RemoveAdsSheet(purchases: purchases, ads: ads)
         }
         .sheet(isPresented: $showingTutorial) { TutorialSheet() }
         .sheet(isPresented: $showingStatistics) {
@@ -176,14 +174,9 @@ struct ContentView: View {
                 Button("Statistics", systemImage: "chart.bar") { showingStatistics = true }
                 Button("Leaderboards", systemImage: "list.number") { gameCenter.showLeaderboards() }
                 Button("Achievements", systemImage: "trophy") { gameCenter.showAchievements() }
-                // Consent management must remain accessible independently of StoreKit.
-                if ads.privacyOptionsRequired {
-                    Button("Advertising privacy choices", systemImage: "hand.raised") {
-                        Task { await ads.showPrivacyOptions() }
-                    }
-                }
-                if AppFeatureFlags.removeAdsAvailable {
-                    Button(purchases.adsRemoved ? "Ads removed" : "Remove ads", systemImage: "cart") {
+                // The privacy action lives inside the same entry, even after purchase.
+                if AppFeatureFlags.removeAdsAvailable || ads.privacyOptionsRequired {
+                    Button("Remove Ads", systemImage: "cart") {
                         showingShop = true
                     }
                     .accessibilityIdentifier("remove-ads-menu")
