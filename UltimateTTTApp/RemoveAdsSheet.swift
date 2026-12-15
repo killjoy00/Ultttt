@@ -41,17 +41,19 @@ struct RemoveAdsSheet: View {
                         .frame(width: 62, height: 62)
                         .background(GameStyle.surface, in: RoundedRectangle(cornerRadius: 19))
 
-                    Text(purchases.adsRemoved ? "Ads removed" : "Play without ads.")
+                    Text(purchases.adsRemoved ? "Ads removed" : AppFeatureFlags.removeAdsAvailable ? "Play without ads." : "Advertising privacy")
                         .font(.system(size: 29, weight: .bold, design: .rounded))
                         .foregroundStyle(GameStyle.text)
 
                     Text(purchases.adsRemoved
                          ? "Your purchase is active. No banner ads will be shown."
-                         : "One purchase removes banner ads for good. Every game mode stays free.")
+                         : AppFeatureFlags.removeAdsAvailable
+                            ? "One purchase removes banner ads for good. Every game mode stays free."
+                            : "Manage your advertising privacy choices.")
                         .font(.body)
                         .foregroundStyle(GameStyle.muted)
 
-                    if !purchases.adsRemoved {
+                    if AppFeatureFlags.removeAdsAvailable && !purchases.adsRemoved {
                         if let product = purchases.product {
                             Button {
                                 Task { await purchases.buyRemoveAds() }
@@ -98,6 +100,7 @@ struct RemoveAdsSheet: View {
                         }
                     }
 
+                    if AppFeatureFlags.removeAdsAvailable {
                     Button {
                         Task { await purchases.restorePurchases() }
                     } label: {
@@ -112,6 +115,7 @@ struct RemoveAdsSheet: View {
                     .buttonStyle(.plain)
                     .disabled(purchases.isBusy)
                     .accessibilityIdentifier("remove-ads-restore")
+                    }
 
                     if ads.privacyOptionsRequired {
                         Button("Advertising privacy choices") {
@@ -120,6 +124,10 @@ struct RemoveAdsSheet: View {
                         .font(.subheadline)
                         .foregroundStyle(GameStyle.muted)
                         .frame(maxWidth: .infinity, alignment: .center)
+                        .accessibilityIdentifier("advertising-privacy-choices")
+                        if let privacyError = ads.privacyOptionsErrorMessage {
+                            Text(privacyError).font(.footnote).foregroundStyle(GameStyle.muted)
+                        }
                     }
 
                     if let status = purchases.statusMessage {
@@ -127,7 +135,7 @@ struct RemoveAdsSheet: View {
                             .font(.footnote)
                             .foregroundStyle(GameStyle.text)
                     }
-                    if let error = purchases.errorMessage ?? ads.errorMessage {
+                    if let error = purchases.errorMessage {
                         Text(error)
                             .font(.footnote)
                             .foregroundStyle(GameStyle.o)
@@ -138,7 +146,7 @@ struct RemoveAdsSheet: View {
             }
             .scrollIndicators(.hidden)
             .background(GameStyle.background.ignoresSafeArea())
-            .navigationTitle("Remove ads")
+            .navigationTitle("Remove Ads")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -151,7 +159,7 @@ struct RemoveAdsSheet: View {
             #if DEBUG
             if reviewPreviewPrice != nil { return }
             #endif
-            if !purchases.adsRemoved && purchases.product == nil {
+            if AppFeatureFlags.removeAdsAvailable && !purchases.adsRemoved && purchases.product == nil {
                 await purchases.prepare()
             }
         }
