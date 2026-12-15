@@ -120,6 +120,7 @@ private fun UltimateApp(
     var showNewGame by remember { mutableStateOf(false) }
     var showStatistics by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showRemoveAds by remember { mutableStateOf(false) }
     var tutorialStep by remember { mutableIntStateOf(if (store.tutorialCompleted) -1 else 0) }
     var showOnline by remember { mutableStateOf(false) }
     var replaying by remember { mutableStateOf(false) }
@@ -457,12 +458,28 @@ private fun UltimateApp(
                             label = { Text(option.name.lowercase().replaceFirstChar { it.uppercase() }) }
                         )
                     }
-                    Text("Advertising", style = MaterialTheme.typography.titleMedium)
+                    OutlinedButton(onClick = {
+                        showSettings = false
+                        showRemoveAds = true
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Remove Ads")
+                    }
+                }
+            },
+            confirmButton = { Button(onClick = { showSettings = false }) { Text("Done") } }
+        )
+
+        if (showRemoveAds) AlertDialog(
+            onDismissRequest = { showRemoveAds = false },
+            title = { Text("Remove Ads") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (monetization.removeAdsOwned) {
                         Text("Ads removed. Thank you for supporting the game.")
                     } else if (monetization.removeAdsPrice != null) {
                         Button(onClick = { monetization.buyRemoveAds() }) {
-                            Text("Remove ads · " + monetization.removeAdsPrice)
+                            Text("Remove Ads · " + monetization.removeAdsPrice)
                         }
                     } else {
                         Text("The optional Remove Ads purchase is not available yet.",
@@ -481,7 +498,7 @@ private fun UltimateApp(
                     }
                 }
             },
-            confirmButton = { Button(onClick = { showSettings = false }) { Text("Done") } }
+            confirmButton = { Button(onClick = { showRemoveAds = false }) { Text("Done") } }
         )
 
         if (playGames.message != null) AlertDialog(
