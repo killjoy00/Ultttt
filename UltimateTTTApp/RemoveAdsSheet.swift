@@ -101,20 +101,20 @@ struct RemoveAdsSheet: View {
                     }
 
                     if AppFeatureFlags.removeAdsAvailable {
-                    Button {
-                        Task { await purchases.restorePurchases() }
-                    } label: {
-                        Text(purchases.isRestoring ? "Restoring…" : "Restore purchases")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(GameStyle.text)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
-                            .frame(minHeight: 45)
-                            .background(GameStyle.surface, in: RoundedRectangle(cornerRadius: 12))
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(purchases.isBusy)
-                    .accessibilityIdentifier("remove-ads-restore")
+                        Button {
+                            Task { await purchases.restorePurchases() }
+                        } label: {
+                            Text(purchases.isRestoring ? "Restoring…" : "Restore purchases")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(GameStyle.text)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
+                                .frame(minHeight: 45)
+                                .background(GameStyle.surface, in: RoundedRectangle(cornerRadius: 12))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(purchases.isBusy)
+                        .accessibilityIdentifier("remove-ads-restore")
                     }
 
                     if ads.privacyOptionsRequired {
