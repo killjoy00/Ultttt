@@ -80,6 +80,7 @@ jobs:
               sys.exit("No available iPhone simulators")
           PY
       - name: Boot and capture both appearances
+        id: captured
         env:
           UDID: ${{ steps.device.outputs.udid }}
         run: |
@@ -134,6 +135,8 @@ jobs:
             -only-testing:UltimateTTTUITests \
             CODE_SIGNING_ALLOWED=NO
       - name: Test the real StoreKit non-consumable locally (no Apple account or charges)
+        # Preserve the gameplay gate failure, but collect IAP evidence independently.
+        if: ${{ !cancelled() && steps.captured.outcome == 'success' }}
         env:
           UDID: ${{ steps.device.outputs.udid }}
         run: |
