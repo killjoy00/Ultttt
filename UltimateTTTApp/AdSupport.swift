@@ -2,12 +2,14 @@ import SwiftUI
 import UIKit
 import GoogleMobileAds
 import UserMessagingPlatform
+import OSLog
 
 @MainActor
 final class AdManager: ObservableObject {
     @Published private(set) var canShowAds = false
     @Published private(set) var privacyOptionsRequired = false
-    @Published var errorMessage: String?
+    @Published private(set) var privacyOptionsErrorMessage: String?
+    private let logger = Logger(subsystem: "com.killjoy00.ultttt", category: "AdvertisingConsent")
 
     private var isPreparing = false
     private var isStarting = false
@@ -31,7 +33,7 @@ final class AdManager: ObservableObject {
                 didPrepareAdConsent = true
             }
         } catch {
-            errorMessage = error.localizedDescription
+            logger.error("Consent update failed: \(error.localizedDescription, privacy: .private)")
         }
         privacyOptionsRequired =
             ConsentInformation.shared.privacyOptionsRequirementStatus == .required
@@ -69,6 +71,7 @@ final class AdManager: ObservableObject {
 
     func showPrivacyOptions() async {
         guard privacyOptionsRequired else { return }
+        privacyOptionsErrorMessage = nil
         do {
             try await ConsentForm.presentPrivacyOptionsForm(from: nil)
             if adsAllowed { didPrepareAdConsent = true }
