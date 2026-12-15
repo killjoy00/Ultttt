@@ -22,7 +22,7 @@ Allow Google Play and AdMob time to crawl/review the new store website link.
   or during the first-run tutorial.
 - Google UMP is requested after tutorial completion and checked each app launch.
 - No banner SDK initialization or requests until UMP `canRequestAds()` is true.
-- A visible **Advertising privacy choices** action appears in Settings when UMP requires it.
+- A visible **Advertising privacy choices** action appears under **Settings → Remove Ads** when UMP requires it, including after a purchase or if billing is unavailable.
 - The game remains fully playable offline. No interstitials or gameplay interruptions.
 - The paid `com.killjoy00.ultttt.remove_ads` non-consumable is queried using Google Play
   Billing, restores purchase ownership, acknowledges verified Play purchases, and suppresses
