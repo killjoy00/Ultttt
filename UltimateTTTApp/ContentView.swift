@@ -89,7 +89,7 @@ struct ContentView: View {
         .foregroundStyle(GameStyle.text)
         .tint(GameStyle.x)
         .safeAreaInset(edge: .bottom) {
-            if ads.canShowAds && !purchases.adsRemoved {
+            if ads.canShowAds && (!AppFeatureFlags.removeAdsAvailable || purchases.mayRequestAds) {
                 AdBanner()
                     .frame(width: 320, height: 50)
                     .frame(maxWidth: .infinity)
@@ -182,11 +182,11 @@ struct ContentView: View {
                         Task { await ads.showPrivacyOptions() }
                     }
                 }
-                // Defer this unsubmitted IAP until a future app update.
                 if AppFeatureFlags.removeAdsAvailable {
                     Button(purchases.adsRemoved ? "Ads removed" : "Remove ads", systemImage: "cart") {
                         showingShop = true
                     }
+                    .accessibilityIdentifier("remove-ads-menu")
                 }
                 Button("Settings", systemImage: "gearshape") { showingSettings = true }
             } label: {

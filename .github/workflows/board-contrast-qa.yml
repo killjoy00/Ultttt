@@ -7,6 +7,7 @@ on:
     paths:
       - "UltimateTTTApp/**"
       - "UITests/**"
+      - "PurchaseTests/**"
       - "project.yml"
       - ".github/workflows/board-contrast-qa.yml"
   push:
@@ -14,6 +15,7 @@ on:
     paths:
       - "UltimateTTTApp/**"
       - "UITests/**"
+      - "PurchaseTests/**"
       - "project.yml"
       - ".github/workflows/board-contrast-qa.yml"
   workflow_dispatch:
@@ -131,6 +133,29 @@ jobs:
             -parallel-testing-enabled NO \
             -only-testing:UltimateTTTUITests \
             CODE_SIGNING_ALLOWED=NO
+      - name: Test the real StoreKit non-consumable locally (no Apple account or charges)
+        env:
+          UDID: ${{ steps.device.outputs.udid }}
+        run: |
+          set -euo pipefail
+          xcodebuild test \
+            -project UltimateTTT.xcodeproj \
+            -scheme UltimateTTT \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/ultttt-board-qa" \
+            -resultBundlePath "$RUNNER_TEMP/PurchaseQA.xcresult" \
+            -parallel-testing-enabled NO \
+            -only-testing:UltimateTTTPurchaseTests \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Keep StoreKit test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ultttt-iOS-StoreKit-results
+          path: ${{ runner.temp }}/PurchaseQA.xcresult
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Keep native UI results and attached screenshots
         if: always()
         uses: actions/upload-artifact@v4

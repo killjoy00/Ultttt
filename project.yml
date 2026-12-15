@@ -21,6 +21,7 @@ targets:
     scheme:
       testTargets:
         - UltimateTTTUITests
+        - UltimateTTTPurchaseTests
     dependencies:
       - package: UltimateTTTCore
       - package: GoogleMobileAds
@@ -61,3 +62,21 @@ targets:
         TEST_TARGET_NAME: UltimateTTT
         SWIFT_VERSION: 5.9
         TARGETED_DEVICE_FAMILY: "1"
+  UltimateTTTPurchaseTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: PurchaseTests
+        excludes: [RemoveAds.storekit]
+      - path: PurchaseTests/RemoveAds.storekit
+        buildPhase: resources
+    dependencies:
+      - target: UltimateTTT
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.killjoy00.ultttt.purchasetests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: 5.9
+        TARGETED_DEVICE_FAMILY: "1"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/UltimateTTT.app/UltimateTTT"
+        BUNDLE_LOADER: "$(TEST_HOST)"

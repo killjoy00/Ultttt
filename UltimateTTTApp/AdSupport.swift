@@ -10,38 +10,69 @@ final class AdManager: ObservableObject {
     @Published var errorMessage: String?
 
     private var isPreparing = false
+    private var isStarting = false
     private var didStart = false
+    private var adsAllowed = false
+    private var didPrepareAdConsent = false
 
-    /// Google UMP is checked each app launch before the first ad request.
-    func prepare() async {
+    /// Check UMP independently of the shop; an owner can still manage a
+    /// previous advertising consent, but never starts the ad SDK for a banner.
+    func prepare(allowAds: Bool = true) async {
+        adsAllowed = allowAds
+        if !adsAllowed { canShowAds = false }
         guard !isPreparing else { return }
         isPreparing = true
         defer { isPreparing = false }
 
         do {
             try await ConsentInformation.shared.requestConsentInfoUpdate(with: RequestParameters())
-            try await ConsentForm.loadAndPresentIfRequired(from: nil)
+            if adsAllowed {
+                try await ConsentForm.loadAndPresentIfRequired(from: nil)
+                didPrepareAdConsent = true
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
         privacyOptionsRequired =
             ConsentInformation.shared.privacyOptionsRequirementStatus == .required
-        if ConsentInformation.shared.canRequestAds {
-            if !didStart {
-                await MobileAds.shared.start()
-                didStart = true
-            }
-            canShowAds = true
-        } else {
+        await refreshAdAvailability()
+    }
+
+    func setAdsAllowed(_ allowed: Bool) async {
+        adsAllowed = allowed
+        if !allowed {
             canShowAds = false
+            return
         }
+        if !didPrepareAdConsent {
+            await prepare(allowAds: true)
+        } else {
+            await refreshAdAvailability()
+        }
+    }
+
+    private func refreshAdAvailability() async {
+        guard adsAllowed, didPrepareAdConsent, ConsentInformation.shared.canRequestAds else {
+            canShowAds = false
+            return
+        }
+        guard !isStarting else { return }
+        if !didStart {
+            isStarting = true
+            await MobileAds.shared.start()
+            isStarting = false
+            didStart = true
+        }
+        // Recheck after the asynchronous SDK start in case a purchase arrived.
+        canShowAds = adsAllowed && didPrepareAdConsent && ConsentInformation.shared.canRequestAds
     }
 
     func showPrivacyOptions() async {
         guard privacyOptionsRequired else { return }
         do {
             try await ConsentForm.presentPrivacyOptionsForm(from: nil)
-            canShowAds = ConsentInformation.shared.canRequestAds
+            if adsAllowed { didPrepareAdConsent = true }
+            await refreshAdAvailability()
         } catch {
             errorMessage = error.localizedDescription
         }

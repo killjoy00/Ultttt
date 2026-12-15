@@ -12,12 +12,23 @@ struct RemoveAdsSheet: View {
     #endif
 
     private var unavailableMessage: some View {
-        Text("Purchases are unavailable right now.")
-            .font(.subheadline)
-            .foregroundStyle(GameStyle.muted)
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(GameStyle.surface, in: RoundedRectangle(cornerRadius: 14))
+        VStack(alignment: .leading, spacing: 10) {
+            if purchases.isLoadingProduct || purchases.entitlement == .checking {
+                ProgressView("Checking purchases…")
+            } else {
+                Text("Purchases are unavailable right now.")
+                    .font(.subheadline)
+                    .foregroundStyle(GameStyle.muted)
+                Button("Try again") {
+                    Task { await purchases.prepare() }
+                }
+                .font(.subheadline.weight(.semibold))
+                .disabled(purchases.isBusy)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(GameStyle.surface, in: RoundedRectangle(cornerRadius: 14))
     }
 
     var body: some View {
@@ -53,11 +64,13 @@ struct RemoveAdsSheet: View {
                                 .font(.headline)
                                 .foregroundStyle(GameStyle.onAccent)
                                 .padding(.horizontal, 18)
-                                .frame(height: 52)
+                                .padding(.vertical, 12)
+                                .frame(minHeight: 52)
                                 .background(GameStyle.x, in: RoundedRectangle(cornerRadius: 14))
                             }
                             .buttonStyle(.plain)
-                            .disabled(purchases.isPurchasing)
+                            .disabled(purchases.isBusy || purchases.entitlement != .notOwned)
+                            .accessibilityIdentifier("remove-ads-buy")
                         } else {
                             #if DEBUG
                             if let reviewPreviewPrice {
@@ -88,14 +101,17 @@ struct RemoveAdsSheet: View {
                     Button {
                         Task { await purchases.restorePurchases() }
                     } label: {
-                        Text("Restore purchases")
+                        Text(purchases.isRestoring ? "Restoring…" : "Restore purchases")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(GameStyle.text)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 45)
+                            .padding(.vertical, 10)
+                            .frame(minHeight: 45)
                             .background(GameStyle.surface, in: RoundedRectangle(cornerRadius: 12))
                     }
                     .buttonStyle(.plain)
+                    .disabled(purchases.isBusy)
+                    .accessibilityIdentifier("remove-ads-restore")
 
                     if ads.privacyOptionsRequired {
                         Button("Advertising privacy choices") {
@@ -106,6 +122,11 @@ struct RemoveAdsSheet: View {
                         .frame(maxWidth: .infinity, alignment: .center)
                     }
 
+                    if let status = purchases.statusMessage {
+                        Text(status)
+                            .font(.footnote)
+                            .foregroundStyle(GameStyle.text)
+                    }
                     if let error = purchases.errorMessage ?? ads.errorMessage {
                         Text(error)
                             .font(.footnote)
@@ -126,5 +147,13 @@ struct RemoveAdsSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .task {
+            #if DEBUG
+            if reviewPreviewPrice != nil { return }
+            #endif
+            if !purchases.adsRemoved && purchases.product == nil {
+                await purchases.prepare()
+            }
+        }
     }
 }
