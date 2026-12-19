@@ -30,7 +30,7 @@ The free game integrates Google AdMob advertising and Google's User Messaging Pl
 
 For Google's practices see https://policies.google.com/privacy and https://business.safety.google/privacy/.
 
-If a verified Remove Ads purchase is active, the game does not request banner ads. In version 1.0.1, when UMP requires a privacy-options entry, choose More → Advertising privacy choices independently of any purchase. In 1.0 that in-app option is unavailable; see the public privacy choices page for other controls.
+If a verified Remove Ads purchase is active, the game does not request banner ads. In version 1.0.1, when UMP requires a privacy-options entry, choose More → Remove Ads → Advertising privacy choices independently of any purchase. In 1.0 that in-app option is unavailable; see the public privacy choices page for other controls.
 
 ## Notifications
 

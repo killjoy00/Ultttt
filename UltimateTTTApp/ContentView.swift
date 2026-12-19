@@ -89,7 +89,7 @@ struct ContentView: View {
         .foregroundStyle(GameStyle.text)
         .tint(GameStyle.x)
         .safeAreaInset(edge: .bottom) {
-            if ads.canShowAds && !purchases.adsRemoved {
+            if ads.canShowAds && (!AppFeatureFlags.removeAdsAvailable || purchases.mayRequestAds) {
                 AdBanner()
                     .frame(width: 320, height: 50)
                     .frame(maxWidth: .infinity)
@@ -107,9 +107,7 @@ struct ContentView: View {
             RulesSheet()
         }
         .sheet(isPresented: $showingShop) {
-            if AppFeatureFlags.removeAdsAvailable {
-                RemoveAdsSheet(purchases: purchases, ads: ads)
-            }
+            RemoveAdsSheet(purchases: purchases, ads: ads)
         }
         .sheet(isPresented: $showingTutorial) { TutorialSheet() }
         .sheet(isPresented: $showingStatistics) {
@@ -176,17 +174,12 @@ struct ContentView: View {
                 Button("Statistics", systemImage: "chart.bar") { showingStatistics = true }
                 Button("Leaderboards", systemImage: "list.number") { gameCenter.showLeaderboards() }
                 Button("Achievements", systemImage: "trophy") { gameCenter.showAchievements() }
-                // Consent management must remain accessible independently of StoreKit.
-                if ads.privacyOptionsRequired {
-                    Button("Advertising privacy choices", systemImage: "hand.raised") {
-                        Task { await ads.showPrivacyOptions() }
-                    }
-                }
-                // Defer this unsubmitted IAP until a future app update.
-                if AppFeatureFlags.removeAdsAvailable {
-                    Button(purchases.adsRemoved ? "Ads removed" : "Remove ads", systemImage: "cart") {
+                // The privacy action lives inside the same entry, even after purchase.
+                if AppFeatureFlags.removeAdsAvailable || ads.privacyOptionsRequired {
+                    Button("Remove Ads", systemImage: "cart") {
                         showingShop = true
                     }
+                    .accessibilityIdentifier("remove-ads-menu")
                 }
                 Button("Settings", systemImage: "gearshape") { showingSettings = true }
             } label: {
