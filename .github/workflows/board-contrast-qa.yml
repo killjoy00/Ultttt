@@ -134,31 +134,6 @@ jobs:
             -parallel-testing-enabled NO \
             -only-testing:UltimateTTTUITests \
             CODE_SIGNING_ALLOWED=NO
-      - name: Test the real StoreKit non-consumable locally (no Apple account or charges)
-        # Preserve the gameplay gate failure, but collect IAP evidence independently.
-        if: ${{ !cancelled() && steps.captured.outcome == 'success' }}
-        env:
-          UDID: ${{ steps.device.outputs.udid }}
-        run: |
-          set -euo pipefail
-          xcodebuild test \
-            -project UltimateTTT.xcodeproj \
-            -scheme UltimateTTT \
-            -configuration Debug \
-            -destination "platform=iOS Simulator,id=$UDID" \
-            -derivedDataPath "$RUNNER_TEMP/ultttt-board-qa" \
-            -resultBundlePath "$RUNNER_TEMP/PurchaseQA.xcresult" \
-            -parallel-testing-enabled NO \
-            -only-testing:UltimateTTTPurchaseTests \
-            CODE_SIGNING_ALLOWED=NO
-      - name: Keep StoreKit test evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Ultttt-iOS-StoreKit-results
-          path: ${{ runner.temp }}/PurchaseQA.xcresult
-          if-no-files-found: ignore
-          retention-days: 30
       - name: Keep native UI results and attached screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -173,5 +148,70 @@ jobs:
         with:
           name: Ultttt-board-contrast-light-dark
           path: screenshots/board-contrast-*.png
+          if-no-files-found: ignore
+          retention-days: 30
+
+  purchases:
+    # Run purchase verification independently so gameplay duration cannot cancel it.
+    name: iPhone StoreKit purchase acceptance
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Xcode and installed simulator runtime
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes
+      - name: Install XcodeGen
+        run: brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+      - name: Generate iPhone test project
+        run: |
+          set -euo pipefail
+          swift tools/generate-app-icon.swift
+          xcodegen generate
+      - name: Select iPhone simulator
+        id: device
+        run: |
+          set -euo pipefail
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/available-devices.json"
+          python3 - "$RUNNER_TEMP/available-devices.json" >> "$GITHUB_OUTPUT" <<'PY'
+          import json,sys
+          entries=json.load(open(sys.argv[1]))["devices"]
+          phones=[d for group in entries.values() for d in group
+                  if d.get("isAvailable",True) and d["name"].startswith("iPhone")]
+          for name in ("iPhone 17e", "iPhone 16e", "iPhone SE (3rd generation)",
+                       "iPhone 17", "iPhone 16", "iPhone 17 Pro", "iPhone 16 Pro"):
+              found=next((d for d in phones if d["name"]==name),None)
+              if found:
+                  print("udid="+found["udid"])
+                  print("Using",name,file=sys.stderr)
+                  sys.exit(0)
+          if phones:
+              print("udid="+phones[0]["udid"])
+              print("Using",phones[0]["name"],file=sys.stderr)
+          else:
+              sys.exit("No available iPhone simulators")
+          PY
+      - name: Test the real StoreKit non-consumable locally (no Apple account or charges)
+        env:
+          UDID: ${{ steps.device.outputs.udid }}
+        run: |
+          set -euo pipefail
+          xcodebuild test \
+            -project UltimateTTT.xcodeproj \
+            -scheme UltimateTTT \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/ultttt-purchase-qa" \
+            -resultBundlePath "$RUNNER_TEMP/PurchaseQA.xcresult" \
+            -parallel-testing-enabled NO \
+            -only-testing:UltimateTTTPurchaseTests \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Keep StoreKit test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ultttt-iOS-StoreKit-results
+          path: ${{ runner.temp }}/PurchaseQA.xcresult
           if-no-files-found: ignore
           retention-days: 30
