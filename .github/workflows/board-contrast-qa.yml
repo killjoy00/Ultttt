@@ -193,6 +193,7 @@ jobs:
               sys.exit("No available iPhone simulators")
           PY
       - name: Test the real StoreKit non-consumable locally (no Apple account or charges)
+        timeout-minutes: 15
         env:
           UDID: ${{ steps.device.outputs.udid }}
         run: |
