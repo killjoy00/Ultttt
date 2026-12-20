@@ -21,7 +21,6 @@ targets:
     scheme:
       testTargets:
         - UltimateTTTUITests
-        - UltimateTTTPurchaseTests
     dependencies:
       - package: UltimateTTTCore
       - package: GoogleMobileAds
@@ -63,7 +62,7 @@ targets:
         SWIFT_VERSION: 5.9
         TARGETED_DEVICE_FAMILY: "1"
   UltimateTTTPurchaseTests:
-    type: bundle.unit-test
+    type: bundle.ui-testing
     platform: iOS
     sources:
       - path: PurchaseTests
@@ -78,5 +77,18 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: 5.9
         TARGETED_DEVICE_FAMILY: "1"
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/UltimateTTT.app/UltimateTTT"
-        BUNDLE_LOADER: "$(TEST_HOST)"
+        TEST_TARGET_NAME: UltimateTTT
+schemes:
+  UltimateTTTPurchaseQA:
+    build:
+      targets:
+        UltimateTTT: [run, test]
+        UltimateTTTPurchaseTests: [test]
+    run:
+      config: Debug
+      executable: UltimateTTT
+      storeKitConfiguration: PurchaseTests/RemoveAds.storekit
+    test:
+      config: Debug
+      targets:
+        - UltimateTTTPurchaseTests

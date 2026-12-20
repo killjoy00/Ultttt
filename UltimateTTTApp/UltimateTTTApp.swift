@@ -70,6 +70,9 @@ struct UltimateTTTApp: App {
             }
             .onChange(of: purchases.mayRequestAds) { _, allowed in
                 guard servicesReady, AppFeatureFlags.removeAdsAvailable else { return }
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-UltimatePurchaseQA") { return }
+                #endif
                 Task { await ads.setAdsAllowed(allowed) }
             }
     }
@@ -78,6 +81,15 @@ struct UltimateTTTApp: App {
     private func startServicesIfNeeded() async {
         guard !servicesStarted else { return }
         servicesStarted = true
+        #if DEBUG
+        // Exercise the normal UI and real StoreKit in UI tests without invoking
+        // unrelated Game Center or ad-consent network prompts on the simulator.
+        if ProcessInfo.processInfo.arguments.contains("-UltimatePurchaseQA") {
+            await purchases.prepare()
+            servicesReady = true
+            return
+        }
+        #endif
         gameCenter.configureAuthentication()
         if AppFeatureFlags.removeAdsAvailable {
             await purchases.refreshEntitlement()

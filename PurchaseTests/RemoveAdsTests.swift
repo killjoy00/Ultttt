@@ -1,77 +1,90 @@
 import Foundation
 import XCTest
-import StoreKit
 import StoreKitTest
-@testable import UltimateTTT
 
 final class RemoveAdsTests: XCTestCase {
+    private let sku = "com.killjoy00.ultttt.remove_ads"
+
     private func checkpoint(_ message: String) {
         FileHandle.standardError.write(Data("[RemoveAds StoreKit QA] \(message)\n".utf8))
     }
 
     @MainActor
+    private func openShop(_ app: XCUIApplication) throws {
+        let more = app.buttons["More options"].firstMatch
+        guard more.waitForExistence(timeout: 15) else {
+            throw QAError.missing("More options")
+        }
+        more.tap()
+        let entry = app.buttons["remove-ads-menu"].firstMatch
+        let menuItem = entry.exists ? entry : app.buttons["Remove Ads"].firstMatch
+        guard menuItem.waitForExistence(timeout: 10) else {
+            throw QAError.missing("Remove Ads menu")
+        }
+        menuItem.tap()
+    }
+
+    private enum QAError: Error { case missing(String) }
+
+    @MainActor
     func testVerifiedPurchasePersistenceRestoreAndRefund() async throws {
+        continueAfterFailure = false
+        executionTimeAllowance = 180
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "RemoveAds", withExtension: "storekit"))
-        checkpoint("Configure the test StoreKit session")
         let session = try SKTestSession(contentsOf: url)
-        checkpoint("Reset local StoreKit settings")
         session.resetToDefaultState()
         session.disableDialogs = true
-        checkpoint("Clear local transactions")
         session.clearTransactions()
+        let app = XCUIApplication()
+        app.launchArguments = ["-UltimatePurchaseQA", "-ultttt.first-launch-tutorial.acknowledged.v1", "YES"]
         defer {
-            checkpoint("Clear the test session after assertions")
+            app.terminate()
             session.clearTransactions()
             session.resetToDefaultState()
-            checkpoint("StoreKit test cleanup finished")
         }
 
-        XCTAssertTrue(AppFeatureFlags.removeAdsAvailable)
-        let manager = PurchaseManager()
-        XCTAssertFalse(manager.mayRequestAds, "Do not request ads before checking entitlement")
-        checkpoint("Look up the initial entitlement and product")
-        await manager.prepare()
-        XCTAssertFalse(manager.adsRemoved)
-        XCTAssertTrue(manager.mayRequestAds)
-        let product = try XCTUnwrap(manager.product)
-        XCTAssertEqual(product.id, PurchaseManager.removeAdsProductID)
-        XCTAssertEqual(product.type, .nonConsumable)
-        XCTAssertEqual(product.price, Decimal(string: "1.99")!)
+        checkpoint("Launch the real app and open the Remove Ads sheet")
+        app.launch()
+        try openShop(app)
+        let buy = app.buttons["remove-ads-buy"].firstMatch
+        XCTAssertTrue(buy.waitForExistence(timeout: 20))
+        XCTAssertTrue(buy.isEnabled)
+        XCTAssertTrue(buy.label.contains("$1.99"), "Expected the configured non-consumable")
+        XCTAssertTrue(session.allTransactions().isEmpty)
 
-        // Exercise the shipping StoreKit purchase path, not a fabricated grant.
-        checkpoint("Purchase through the app")
-        await manager.buyRemoveAds()
-        XCTAssertTrue(manager.adsRemoved, manager.errorMessage ?? "Expected verified entitlement")
-        XCTAssertFalse(manager.mayRequestAds)
-
-        // A second launch should discover ownership without another purchase.
-        let reopened = PurchaseManager()
-        checkpoint("Check ownership on a new manager")
-        await reopened.prepare()
-        XCTAssertTrue(reopened.adsRemoved)
-        XCTAssertFalse(reopened.mayRequestAds)
-        checkpoint("Restore through the app")
-        await reopened.restorePurchases()
-        XCTAssertNil(reopened.errorMessage)
-        XCTAssertTrue(reopened.adsRemoved)
-        XCTAssertFalse(reopened.mayRequestAds)
-        checkpoint("Try to buy again while owned")
-        await reopened.buyRemoveAds() // Already owned: must not create another transaction.
-        checkpoint("Read the fixture transactions")
+        // Only the real button can create this transaction. No fixture buy or
+        // fake entitlement is used, and dialogs are disabled only in the local store.
+        checkpoint("Tap the actual Remove Ads purchase button")
+        buy.tap()
+        let owned = app.staticTexts["Ads removed"].firstMatch
+        XCTAssertTrue(owned.waitForExistence(timeout: 25), "Purchase did not complete in the foreground")
+        XCTAssertFalse(buy.exists)
         let transactions = session.allTransactions()
         XCTAssertEqual(transactions.count, 1)
         let transaction = try XCTUnwrap(transactions.first)
-        checkpoint("Refund through the local StoreKit session")
+        XCTAssertEqual(transaction.productIdentifier, sku)
+
+        checkpoint("Relaunch and verify ownership from StoreKit")
+        app.terminate()
+        app.launch()
+        try openShop(app)
+        XCTAssertTrue(owned.waitForExistence(timeout: 20))
+        XCTAssertFalse(buy.exists)
+
+        checkpoint("Tap Restore Purchases and verify that no second transaction is created")
+        let restore = app.buttons["remove-ads-restore"].firstMatch
+        if !restore.isHittable { app.swipeUp() }
+        XCTAssertTrue(restore.isHittable)
+        restore.tap()
+        XCTAssertTrue(app.staticTexts["Purchase restored."].firstMatch.waitForExistence(timeout: 25))
+        XCTAssertEqual(session.allTransactions().count, 1)
+
+        checkpoint("Refund the local transaction and resume the app")
+        XCUIDevice.shared.press(.home)
         try session.refundTransaction(identifier: transaction.identifier)
-        // Wait for the test environment to propagate the revocation, then
-        // exercise the foreground entitlement reconciliation.
-        checkpoint("Wait for entitlement revocation")
-        for _ in 0..<30 {
-            await reopened.refreshEntitlement()
-            if !reopened.adsRemoved { break }
-            try await Task.sleep(nanoseconds: 200_000_000)
-        }
-        XCTAssertFalse(reopened.adsRemoved)
-        XCTAssertTrue(reopened.mayRequestAds)
+        app.activate()
+        XCTAssertTrue(buy.waitForExistence(timeout: 25))
+        XCTAssertTrue(buy.isEnabled)
+        XCTAssertFalse(owned.exists)
     }
 }

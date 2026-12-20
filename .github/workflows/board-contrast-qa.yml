@@ -194,7 +194,7 @@ jobs:
           else:
               sys.exit("No available iPhone simulators running iOS 26.5")
           PY
-      - name: Test the real StoreKit non-consumable locally (no Apple account or charges)
+      - name: Exercise Remove Ads in the foreground with the local StoreKit catalog
         timeout-minutes: 15
         env:
           UDID: ${{ steps.device.outputs.udid }}
@@ -202,8 +202,10 @@ jobs:
           set -euo pipefail
           python3 -c 'import subprocess, sys; sys.exit(subprocess.run(sys.argv[1:], timeout=720).returncode)' xcodebuild test \
             -project UltimateTTT.xcodeproj \
-            -scheme UltimateTTT \
+            -scheme UltimateTTTPurchaseQA \
             -configuration Debug \
+            -test-timeouts-enabled YES \
+            -maximum-test-execution-time-allowance 180 \
             -destination "platform=iOS Simulator,id=$UDID" \
             -derivedDataPath "$RUNNER_TEMP/ultttt-purchase-qa" \
             -resultBundlePath "$RUNNER_TEMP/PurchaseQA.xcresult" \
