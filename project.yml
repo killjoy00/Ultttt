@@ -46,7 +46,7 @@ targets:
         SWIFT_VERSION: 5.9
         TARGETED_DEVICE_FAMILY: "1"
         IPHONEOS_DEPLOYMENT_TARGET: "17.0"
-        MARKETING_VERSION: "1.0.1"
+        MARKETING_VERSION: "1.0.2"
         CURRENT_PROJECT_VERSION: 1
   UltimateTTTUITests:
     type: bundle.ui-testing
@@ -61,3 +61,34 @@ targets:
         TEST_TARGET_NAME: UltimateTTT
         SWIFT_VERSION: 5.9
         TARGETED_DEVICE_FAMILY: "1"
+  UltimateTTTPurchaseTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: PurchaseTests
+        excludes: [RemoveAds.storekit]
+      - path: PurchaseTests/RemoveAds.storekit
+        buildPhase: resources
+    dependencies:
+      - target: UltimateTTT
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.killjoy00.ultttt.purchasetests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: 5.9
+        TARGETED_DEVICE_FAMILY: "1"
+        TEST_TARGET_NAME: UltimateTTT
+schemes:
+  UltimateTTTPurchaseQA:
+    build:
+      targets:
+        UltimateTTT: [run, test]
+        UltimateTTTPurchaseTests: [test]
+    run:
+      config: Debug
+      executable: UltimateTTT
+      storeKitConfiguration: PurchaseTests/RemoveAds.storekit
+    test:
+      config: Debug
+      targets:
+        - UltimateTTTPurchaseTests

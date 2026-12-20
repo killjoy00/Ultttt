@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// The first App Store release does not offer any in-app purchases.
-/// Change this only alongside a reviewed StoreKit product and new app version.
+/// Enabled for the next 1.0.1 build using the existing non-consumable.
+/// Public release requires the first IAP to be reviewed with the app version.
 enum AppFeatureFlags {
-    static let removeAdsAvailable = false
+    static let removeAdsAvailable = true
 }
 
 @main
@@ -18,6 +18,8 @@ struct UltimateTTTApp: App {
     private var hasChosenOnboarding = false
     @State private var showingFirstLaunchTutorial = false
     @State private var servicesStarted = false
+    @State private var servicesReady = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -62,22 +64,43 @@ struct UltimateTTTApp: App {
                     await startServicesIfNeeded()
                 }
             }
+            .onChange(of: scenePhase) { _, phase in
+                guard phase == .active, servicesReady, AppFeatureFlags.removeAdsAvailable else { return }
+                Task { await purchases.refreshEntitlement() }
+            }
+            .onChange(of: purchases.mayRequestAds) { _, allowed in
+                guard servicesReady, AppFeatureFlags.removeAdsAvailable else { return }
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-UltimatePurchaseQA") { return }
+                #endif
+                Task { await ads.setAdsAllowed(allowed) }
+            }
     }
 
     @MainActor
     private func startServicesIfNeeded() async {
         guard !servicesStarted else { return }
         servicesStarted = true
-        gameCenter.configureAuthentication()
-        // The initial release intentionally has no purchasable features.
-        // Do not fetch unsubmitted StoreKit products; retain code for a future version.
-        if AppFeatureFlags.removeAdsAvailable {
+        #if DEBUG
+        // Exercise the normal UI and real StoreKit in UI tests without invoking
+        // unrelated Game Center or ad-consent network prompts on the simulator.
+        if ProcessInfo.processInfo.arguments.contains("-UltimatePurchaseQA") {
             await purchases.prepare()
-            if !purchases.adsRemoved {
-                await ads.prepare()
-            }
+            servicesReady = true
+            return
+        }
+        #endif
+        gameCenter.configureAuthentication()
+        if AppFeatureFlags.removeAdsAvailable {
+            await purchases.refreshEntitlement()
+            await ads.prepare(allowAds: purchases.mayRequestAds)
+            servicesReady = true
+            // A verified purchase/refund may have arrived during consent setup.
+            await ads.setAdsAllowed(purchases.mayRequestAds)
+            await purchases.loadProduct()
         } else {
             await ads.prepare()
+            servicesReady = true
         }
     }
 

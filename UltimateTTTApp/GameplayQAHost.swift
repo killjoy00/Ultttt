@@ -2,12 +2,33 @@ import SwiftUI
 import UltimateTTTCore
 
 #if DEBUG
+/// Lazily constructed once per QA host identity. The App's scenePhase changes
+/// can recreate value-type Views; resetting the suite in View.init would erase
+/// the saved game on a background/foreground transition.
+@MainActor
+private final class GameplayQAFixture: ObservableObject {
+    let session: GameSession
+    let statistics: GameStatisticsStore
+
+    init(resume: Bool) {
+        let suite = "com.killjoy00.ultttt.gameplay-qa"
+        let storage = UserDefaults(suiteName: suite)!
+        if !resume {
+            storage.removePersistentDomain(forName: suite)
+        }
+        session = GameSession(storage: storage)
+        if !resume {
+            session.startNewGame(mode: .twoPlayer, difficulty: .medium)
+        }
+        statistics = GameStatisticsStore(storage: storage)
+    }
+}
+
 /// Native UI acceptance only. Uses the shipping ContentView and dedicated
-/// test storage, no authentication, ad preparation or StoreKit services.
+/// test storage, no authentication or ad preparation.
 @MainActor
 struct GameplayQAHost: View {
-    @StateObject private var session: GameSession
-    @StateObject private var statistics: GameStatisticsStore
+    @StateObject private var fixture: GameplayQAFixture
     @StateObject private var gameCenter = GameCenterManager()
     @StateObject private var purchases = PurchaseManager()
     @StateObject private var ads = AdManager()
@@ -15,22 +36,13 @@ struct GameplayQAHost: View {
     private let arguments = ProcessInfo.processInfo.arguments
 
     init() {
-        let suite = "com.killjoy00.ultttt.gameplay-qa"
-        let storage = UserDefaults(suiteName: suite)!
-        if !ProcessInfo.processInfo.arguments.contains("-UltimateQAResume") {
-            storage.removePersistentDomain(forName: suite)
-        }
-        let session = GameSession(storage: storage)
-        if !ProcessInfo.processInfo.arguments.contains("-UltimateQAResume") {
-            session.startNewGame(mode: .twoPlayer, difficulty: .medium)
-        }
-        _session = StateObject(wrappedValue: session)
-        _statistics = StateObject(wrappedValue: GameStatisticsStore(storage: storage))
+        let resume = ProcessInfo.processInfo.arguments.contains("-UltimateQAResume")
+        _fixture = StateObject(wrappedValue: GameplayQAFixture(resume: resume))
     }
 
     var body: some View {
-        ContentView(session: session, gameCenter: gameCenter, purchases: purchases,
-                    ads: ads, statistics: statistics)
+        ContentView(session: fixture.session, gameCenter: gameCenter, purchases: purchases,
+                    ads: ads, statistics: fixture.statistics)
             .preferredColorScheme(arguments.contains("-UltimateQADark") ? .dark : .light)
             .environment(\.dynamicTypeSize,
                          arguments.contains("-UltimateQALargeText") ? .accessibility3 : .large)
