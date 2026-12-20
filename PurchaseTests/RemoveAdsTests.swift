@@ -49,7 +49,7 @@ final class RemoveAdsTests: XCTestCase {
         let buy = app.buttons["remove-ads-buy"].firstMatch
         XCTAssertTrue(buy.waitForExistence(timeout: 20))
         XCTAssertTrue(buy.isEnabled)
-        XCTAssertTrue(buy.label.contains("$1.99"), "Expected the configured non-consumable")
+        XCTAssertTrue(buy.label.contains("$1.23"), "Local QA price missing; never tap the storefront product")
         XCTAssertTrue(session.allTransactions().isEmpty)
 
         // Only the real button can create this transaction. No fixture buy or
@@ -57,7 +57,14 @@ final class RemoveAdsTests: XCTestCase {
         checkpoint("Tap the actual Remove Ads purchase button")
         buy.tap()
         let owned = app.staticTexts["Ads removed"].firstMatch
-        XCTAssertTrue(owned.waitForExistence(timeout: 25), "Purchase did not complete in the foreground")
+        if !owned.waitForExistence(timeout: 25) {
+            let evidence = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            evidence.name = "StoreKit foreground after attempted purchase"
+            evidence.lifetime = .keepAlways
+            add(evidence)
+            XCTFail("Purchase did not complete in the foreground")
+            return
+        }
         XCTAssertFalse(buy.exists)
         let transactions = session.allTransactions()
         XCTAssertEqual(transactions.count, 1)
