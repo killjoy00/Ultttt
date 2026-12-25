@@ -42,7 +42,7 @@ jobs:
           - ios: 27
             runner: xcode-27
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Use Xcode 27.2 for iOS 27.2
@@ -204,6 +204,35 @@ jobs:
         run: >-
           python3 tools/run_ui_tests.py StoreScenesQA 420
           GameplayAcceptanceTests/testStoreScenesRender
+      - name: Test ads between games
+        timeout-minutes: 15
+        env:
+          UDID: ${{ steps.device.outputs.udid }}
+          DERIVED_DATA: ${{ runner.temp }}/ultttt-board-qa
+        run: >-
+          python3 tools/run_ui_tests.py AdsQA 720
+          GameplayAcceptanceTests/testFullScreenAdOnlyBetweenGames
+          GameplayAcceptanceTests/testNoFullScreenAdEarlyOrAfterARatingRequest
+          GameplayAcceptanceTests/testBannerLeavesTheWholeBoardVisible
+      - name: Check the banner on the smallest supported iPhone
+        timeout-minutes: 25
+        env:
+          DERIVED_DATA: ${{ runner.temp }}/ultttt-board-qa
+          RUNTIME: ${{ matrix.ios == 27 && 'iOS-27-2' || 'iOS-26' }}
+        run: |
+          set -euo pipefail
+          xcrun simctl shutdown all || true
+          RUNTIME_ID="$(xcrun simctl list runtimes | grep -oE "com.apple.CoreSimulator.SimRuntime.$RUNTIME(-[0-9]+)?$" | tail -1)"
+          # Smallest screen on iOS 17+. Created here if the runner has none.
+          UDID="$(xcrun simctl create 'Ultttt small iPhone' 'iPhone SE (3rd generation)' "$RUNTIME_ID" 2>/dev/null | tail -1 || true)"
+          if [ -z "$UDID" ]; then
+            echo "::warning::This runner cannot create an iPhone SE (3rd generation); small-screen banner check NOT run"
+            exit 0
+          fi
+          export UDID
+          python3 tools/settle_simulator.py "$UDID" 420
+          python3 tools/run_ui_tests.py SmallPhoneQA 540 \
+            GameplayAcceptanceTests/testBannerLeavesTheWholeBoardVisible
       - name: Export the screenshots the tests attached
         if: always()
         run: |

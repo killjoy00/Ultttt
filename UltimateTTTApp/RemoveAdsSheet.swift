@@ -46,9 +46,9 @@ struct RemoveAdsSheet: View {
                         .foregroundStyle(GameStyle.text)
 
                     Text(purchases.adsRemoved
-                         ? "Your purchase is active. No banner ads will be shown."
+                         ? "Your purchase is active. No ads will be shown."
                          : AppFeatureFlags.removeAdsAvailable
-                            ? "One purchase removes banner ads for good. Every game mode stays free."
+                            ? "One purchase removes all ads for good. Every game mode stays free."
                             : "Manage your advertising privacy choices.")
                         .font(.body)
                         .foregroundStyle(GameStyle.muted)

@@ -22,7 +22,7 @@ struct OtherGame: Identifiable {
     ]
 }
 
-/// On-device bookkeeping for the rating prompt. Separate keys: it never touches
+/// On-device pacing for the rating prompt and full-screen ads. Separate keys: it never touches
 /// the saved game, match history or online data formats, and nothing is sent.
 @MainActor
 final class EngagementStore: ObservableObject {
@@ -30,6 +30,8 @@ final class EngagementStore: ObservableObject {
         static let passAndPlayFinished = "ultttt.engagement.pass-and-play-finished.v1"
         static let lastPromptedVersion = "ultttt.review.last-prompted-version.v1"
         static let lastPromptedAt = "ultttt.review.last-prompted-at.v1"
+        static let gamesAtLastInterstitial = "ultttt.ads.games-at-last-interstitial.v1"
+        static let lastInterstitialAt = "ultttt.ads.last-interstitial-at.v1"
     }
 
     /// The finished game a rating request was made for in this session.
@@ -73,4 +75,24 @@ final class EngagementStore: ObservableObject {
         storage.set(currentVersion, forKey: Keys.lastPromptedVersion)
         storage.set(now, forKey: Keys.lastPromptedAt)
     }
+
+    /// Decide before the new game replaces the old one.
+    func mayShowInterstitial(previousGameFinished: Bool, history: MatchHistory, now: Date = Date()) -> Bool {
+        InterstitialPolicy.mayShow(.init(
+            previousGameFinished: previousGameFinished,
+            finishedGames: finishedGames(history: history),
+            finishedGamesAtLastAd: storage.object(forKey: Keys.gamesAtLastInterstitial) as? Int,
+            lastShownAt: storage.object(forKey: Keys.lastInterstitialAt) as? Date,
+            reviewRequestedAfterPreviousGame: reviewRequestedForGame != nil,
+            now: now
+        ))
+    }
+
+    func recordInterstitial(history: MatchHistory, now: Date = Date()) {
+        storage.set(finishedGames(history: history), forKey: Keys.gamesAtLastInterstitial)
+        storage.set(now, forKey: Keys.lastInterstitialAt)
+    }
+
+    /// The next game is a fresh start: a rating request belongs to the last one.
+    func startedNewGame() { reviewRequestedForGame = nil }
 }
