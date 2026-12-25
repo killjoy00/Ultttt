@@ -19,6 +19,12 @@ on:
       - "project.yml"
       - ".github/workflows/board-contrast-qa.yml"
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Mac image for the UI tests (macos-26 checks iOS 26)
+        type: choice
+        options: [xcode-27, macos-26]
+        default: xcode-27
 
 permissions:
   contents: read
@@ -30,7 +36,7 @@ concurrency:
 jobs:
   screenshots:
     name: iPhone board and Focus UI acceptance
-    runs-on: xcode-27
+    runs-on: ${{ inputs.runner || 'xcode-27' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
