@@ -17,11 +17,11 @@ LIMIT_MB = 1500
 
 
 def processes():
-    rows = subprocess.run(["ps", "-axo", "pid=,rss=,comm="], stdout=subprocess.PIPE, text=True, timeout=30).stdout
+    rows = subprocess.run(["ps", "-axo", "pid=,rss=,%cpu=,comm="], stdout=subprocess.PIPE, text=True, timeout=30).stdout
     found = []
     for row in rows.splitlines():
-        pid, rss, name = row.split(None, 2)
-        found.append((int(rss) // 1024, int(pid), name))
+        pid, rss, cpu, name = row.split(None, 3)
+        found.append((int(rss) // 1024, int(pid), name, float(cpu)))
     return sorted(found, reverse=True)
 
 
@@ -52,8 +52,11 @@ def main(name, seconds, *tests):
         elapsed = time.time() - start
         if elapsed - last_report >= 20:
             last_report = elapsed
-            top = ", ".join(f"{os.path.basename(n)} {mb}" for mb, _, n in table[:5])
-            print(f"[{elapsed:.0f}s] app {app[0] if app else 0} MB; total {sum(p[0] for p in table)} MB; top: {top}", flush=True)
+            top = ", ".join(f"{os.path.basename(p[2])} {p[0]}" for p in table[:4])
+            busy = ", ".join(f"{os.path.basename(p[2])} {p[3]:.0f}%" for p in sorted(table, key=lambda p: -p[3])[:4])
+            swap = subprocess.run(["sysctl", "-n", "vm.swapusage"], stdout=subprocess.PIPE, text=True).stdout.split()
+            print(f"[{elapsed:.0f}s] app {app[0] if app else 0} MB; total {sum(p[0] for p in table)} MB; "
+                  f"swap {swap[5] if len(swap) > 5 else '?'}; memory: {top}; CPU: {busy}", flush=True)
         if elapsed > int(seconds):
             problem = f"Tests did not finish in {seconds} seconds"
             print(f"::error::{problem}", flush=True)
