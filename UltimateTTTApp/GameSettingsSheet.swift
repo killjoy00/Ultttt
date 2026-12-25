@@ -51,6 +51,29 @@ struct GameSettingsSheet: View {
                 } footer: {
                     Text("Ratings help other players find this game.")
                 }
+
+                Section {
+                    ForEach(OtherGame.all) { game in
+                        Link(destination: game.url) {
+                            Label {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(game.name)
+                                    Text(game.tagline)
+                                        .font(.footnote)
+                                        .foregroundStyle(GameStyle.muted)
+                                }
+                            } icon: {
+                                Image(systemName: game.symbol)
+                            }
+                        }
+                        .accessibilityHint("Opens the App Store")
+                        .accessibilityIdentifier("other-game-\(game.id)")
+                    }
+                } header: {
+                    Text("More games")
+                } footer: {
+                    Text("From the same developer.")
+                }
             }
             .scrollContentBackground(.hidden)
             .background(GameStyle.background.ignoresSafeArea())
