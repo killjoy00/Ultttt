@@ -60,15 +60,7 @@ struct AppStoreScreenshotHost: View {
             case "settings":
                 GameSettingsSheet()
             case "sharecard":
-                // The exact image the share sheet hands over, for visual review.
-                if let image = try? SharedResult(
-                    game: session.game,
-                    headline: ShareResult.line(for: session.game, mode: .computer(.medium)) ?? "",
-                    colorScheme: ProcessInfo.processInfo.arguments.contains("-UltimateScreenshotDark") ? .dark : .light
-                ).image() {
-                    Image(uiImage: image).resizable().scaledToFit()
-                        .accessibilityIdentifier("share-card-image")
-                }
+                ShareCardPreview(game: session.game)
             case "iap":
                 // DEBUG-only, disabled visual pricing preview. The sheet itself
                 // is the real shipping SwiftUI view, with the verified US price.
@@ -85,6 +77,30 @@ struct AppStoreScreenshotHost: View {
             ProcessInfo.processInfo.arguments.contains("-UltimateScreenshotDark") ||
             scenario == "settings" ? .dark : .light
         )
+    }
+}
+
+/// The exact image the share sheet hands over, for visual review. Rendered once,
+/// outside `body`, so drawing it can't cause another redraw.
+private struct ShareCardPreview: View {
+    let game: UltimateGame
+    @State private var image: UIImage?
+
+    var body: some View {
+        ZStack {
+            Color.clear
+            if let image {
+                Image(uiImage: image).resizable().scaledToFit()
+                    .accessibilityIdentifier("share-card-image")
+            }
+        }
+        .task {
+            image = try? SharedResult(
+                game: game,
+                headline: ShareResult.line(for: game, mode: .computer(.medium)) ?? "",
+                colorScheme: ProcessInfo.processInfo.arguments.contains("-UltimateScreenshotDark") ? .dark : .light
+            ).image()
+        }
     }
 }
 #endif

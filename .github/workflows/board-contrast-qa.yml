@@ -112,6 +112,8 @@ jobs:
           test -s screenshots/board-contrast-dark.png
           echo "Screenshots captured from six legitimately won boards and the forced top-left board."
       - name: Run native interaction and large-text acceptance
+        # A hang must end here, while the log and screenshots can still be saved.
+        timeout-minutes: 28
         env:
           UDID: ${{ steps.device.outputs.udid }}
         run: |
@@ -125,6 +127,9 @@ jobs:
             -resultBundlePath "$RUNNER_TEMP/GameplayQA.xcresult" \
             -parallel-testing-enabled NO \
             -collect-test-diagnostics never \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 240 \
+            -maximum-test-execution-time-allowance 240 \
             -only-testing:UltimateTTTUITests \
             CODE_SIGNING_ALLOWED=NO
       - name: Export the screenshots the tests attached
