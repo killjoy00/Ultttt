@@ -1,6 +1,8 @@
 name: iOS CI
 on:
+  # Pull requests cover other branches; building both spent two Mac runners per commit.
   push:
+    branches: [main]
     paths-ignore:
       - 'android/**'
       - '.github/workflows/android-ci.yml'
