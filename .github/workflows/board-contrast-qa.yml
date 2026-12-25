@@ -124,8 +124,20 @@ jobs:
               sim 180 launch --terminate-running-process "$UDID" com.killjoy00.ultttt \
                 -UltimateStoreScreenshot contrast
             fi
-            sleep 5
-            sim 180 io "$UDID" screenshot "screenshots/board-contrast-${appearance}.png"
+            # The first launch can still be blank after several seconds. A blank screen
+            # is about 70 KB and the drawn board over 600 KB, so wait for the board.
+            shot="screenshots/board-contrast-${appearance}.png"
+            for attempt in $(seq 1 24); do
+              sleep 5
+              sim 180 io "$UDID" screenshot "$shot"
+              size=$(wc -c < "$shot")
+              echo "$appearance attempt $attempt: $size bytes"
+              [ "$size" -ge 300000 ] && break
+            done
+            if [ "$size" -lt 300000 ]; then
+              echo "::error::The board never appeared in the $appearance screenshot"
+              exit 1
+            fi
             sim 60 terminate "$UDID" com.killjoy00.ultttt || true
           done
           test -s screenshots/board-contrast-light.png
