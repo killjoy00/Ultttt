@@ -9,6 +9,7 @@ import UltimateTTTCore
 private final class GameplayQAFixture: ObservableObject {
     let session: GameSession
     let statistics: GameStatisticsStore
+    let engagement: EngagementStore
 
     init(resume: Bool) {
         let suite = "com.killjoy00.ultttt.gameplay-qa"
@@ -20,7 +21,33 @@ private final class GameplayQAFixture: ObservableObject {
         if !resume {
             session.startNewGame(mode: .twoPlayer, difficulty: .medium)
         }
+        let arguments = ProcessInfo.processInfo.arguments
+        let easy = arguments.contains("-UltimateQANearWinEasy")
+        if easy || arguments.contains("-UltimateQANearWinMedium") {
+            session.prepareNearWin(mode: .solo, difficulty: easy ? .easy : .medium)
+        }
         statistics = GameStatisticsStore(storage: storage)
+        engagement = EngagementStore(storage: storage)
+        if arguments.contains("-UltimateQAFourFinishedGames") {
+            for _ in 0..<4 {
+                statistics.recordSolo(id: UUID(), result: .won(.o), difficulty: .medium, moves: 40)
+            }
+        }
+    }
+}
+
+/// Lets a UI test see the app's own decision. The system rating sheet belongs
+/// to iOS, which may decline to show it.
+private struct QAReviewMarker: View {
+    @ObservedObject var engagement: EngagementStore
+
+    var body: some View {
+        if engagement.reviewRequestedForGame != nil {
+            Text("Review requested")
+                .font(.system(size: 6))
+                .allowsHitTesting(false)
+                .accessibilityIdentifier("qa-review-requested")
+        }
     }
 }
 
@@ -42,10 +69,13 @@ struct GameplayQAHost: View {
 
     var body: some View {
         ContentView(session: fixture.session, gameCenter: gameCenter, purchases: purchases,
-                    ads: ads, statistics: fixture.statistics)
+                    ads: ads, statistics: fixture.statistics, engagement: fixture.engagement)
             .preferredColorScheme(arguments.contains("-UltimateQADark") ? .dark : .light)
             .environment(\.dynamicTypeSize,
                          arguments.contains("-UltimateQALargeText") ? .accessibility3 : .large)
+            .overlay(alignment: .topLeading) {
+                QAReviewMarker(engagement: fixture.engagement)
+            }
     }
 }
 #endif

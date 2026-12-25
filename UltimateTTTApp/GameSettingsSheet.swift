@@ -39,6 +39,18 @@ struct GameSettingsSheet: View {
                 } footer: {
                     Text("To change delivery, open iPhone Settings → Notifications and check Game Center. Notification delivery depends on your Apple Account and device settings.")
                 }
+
+                Section {
+                    Link(destination: AppStoreLinks.writeReview) {
+                        Label("Rate this app", systemImage: "star")
+                    }
+                    .accessibilityHint("Opens the App Store")
+                    .accessibilityIdentifier("rate-this-app")
+                } header: {
+                    Text("Enjoying the game?")
+                } footer: {
+                    Text("Ratings help other players find this game.")
+                }
             }
             .scrollContentBackground(.hidden)
             .background(GameStyle.background.ignoresSafeArea())
