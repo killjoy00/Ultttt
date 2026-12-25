@@ -34,9 +34,9 @@ concurrency:
 
 jobs:
   screenshots:
-    # Every UI test runs on iOS 26. GitHub's iOS 27 image is so short of
-    # resources that it stalls or locks up part way (a 5 second sleep took 43),
-    # so there the app is launched and captured in both appearances instead.
+    # Every UI test runs on iOS 26. GitHub's iOS 27 image is much slower and has
+    # stalled part way (a 5 second sleep took 43), so there the app is launched
+    # and captured in both appearances instead.
     name: ${{ matrix.ios == 26 && 'iPhone board and Focus UI acceptance' || 'iOS 27 launch check' }}
     strategy:
       fail-fast: false
@@ -47,7 +47,7 @@ jobs:
           - ios: 27
             runner: xcode-27
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       RUN_UI_TESTS: ${{ matrix.ios == 26 || inputs.full_ios_27 == true }}
     steps:
@@ -98,7 +98,11 @@ jobs:
           else:
               sys.exit("No available iPhone simulators")
           PY
-      - name: Boot and capture both appearances
+      - name: Boot the simulator and wait until it responds quickly
+        env:
+          UDID: ${{ steps.device.outputs.udid }}
+        run: python3 tools/settle_simulator.py "$UDID"
+      - name: Capture both appearances
         id: captured
         env:
           UDID: ${{ steps.device.outputs.udid }}
@@ -106,8 +110,6 @@ jobs:
           set -euo pipefail
           mkdir -p screenshots
           sim() { python3 tools/simctl.py "$@"; }
-          sim 120 boot "$UDID" || true # bootstatus -b boots it if this did not.
-          sim 300 bootstatus "$UDID" -b
           sim 120 status_bar "$UDID" override \
             --time "9:41" --batteryState charged --batteryLevel 100 \
             --wifiMode active --wifiBars 3 || true
