@@ -112,7 +112,8 @@ struct UltimateTTTApp: App {
         guard let index = args.firstIndex(of: "-UltimateStoreScreenshot"),
               args.indices.contains(index + 1) else { return nil }
         let option = args[index + 1]
-        return ["board", "contrast", "setup", "tutorial", "statistics", "settings", "iap", "sharecard"].contains(option)
+        return ["board", "contrast", "setup", "tutorial", "statistics", "settings", "iap", "sharecard",
+                "nearwin", "computer", "online"].contains(option)
             ? option : nil
     }
     #endif

@@ -196,6 +196,14 @@ jobs:
         run: >-
           python3 tools/run_ui_tests.py ShareSheetQA 420
           GameplayAcceptanceTests/testFinishedGameCanBeShared
+      - name: Capture the App Store scenes
+        timeout-minutes: 10
+        env:
+          UDID: ${{ steps.device.outputs.udid }}
+          DERIVED_DATA: ${{ runner.temp }}/ultttt-board-qa
+        run: >-
+          python3 tools/run_ui_tests.py StoreScenesQA 420
+          GameplayAcceptanceTests/testStoreScenesRender
       - name: Export the screenshots the tests attached
         if: always()
         run: |
