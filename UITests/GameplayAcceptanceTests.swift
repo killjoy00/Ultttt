@@ -122,6 +122,21 @@ final class GameplayAcceptanceTests: XCTestCase {
         capture(app, "Settings-rate-link")
     }
 
+    func testSettingsListsOnlyReleasedOtherGames() {
+        continueAfterFailure = false
+        let app = launch()
+        XCTAssertTrue(app.buttons["More options"].waitForExistence(timeout: 10))
+        app.buttons["More options"].tap()
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        for id in ["6804526553", "6834231994"] {
+            reveal(app.descendants(matching: .any)["other-game-\(id)"].firstMatch, in: app)
+        }
+        XCTAssertFalse(app.descendants(matching: .any)["other-game-6843517985"].exists,
+                       "Pop Legends waits for its 1.1 release")
+        capture(app, "Settings-more-games")
+    }
+
     func testPreviewCommitDirectMoveAndSavedResume() {
         continueAfterFailure = false
         let app = launch()

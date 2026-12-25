@@ -6,6 +6,22 @@ enum AppStoreLinks {
     static let writeReview = URL(string: "https://apps.apple.com/app/id6835609349?action=write-review")!
 }
 
+/// The developer's other games, as named and described on the App Store.
+struct OtherGame: Identifiable {
+    let id: String
+    let name: String
+    let tagline: String
+    let symbol: String
+
+    var url: URL { URL(string: "https://apps.apple.com/app/id\(id)")! }
+
+    // Pop Legends (6843517985) waits until its version 1.1 is publicly live.
+    static let all = [
+        OtherGame(id: "6804526553", name: "EZ Trivia", tagline: "Daily quiz and friend challenges", symbol: "questionmark.bubble"),
+        OtherGame(id: "6834231994", name: "Star/Run", tagline: "Tactical space auto-shooter", symbol: "sparkles")
+    ]
+}
+
 /// On-device bookkeeping for the rating prompt. Separate keys: it never touches
 /// the saved game, match history or online data formats, and nothing is sent.
 @MainActor

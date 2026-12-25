@@ -162,6 +162,7 @@ jobs:
           GameplayAcceptanceTests/testPreviewCommitDirectMoveAndSavedResume
           GameplayAcceptanceTests/testDarkLargeTextFocusControlsReachableAndPreviewCanBeCancelled
           GameplayAcceptanceTests/testSettingsOffersRateLink
+          GameplayAcceptanceTests/testSettingsListsOnlyReleasedOtherGames
       - name: Test rating requests
         timeout-minutes: 13
         env:
