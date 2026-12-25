@@ -1,0 +1,35 @@
+import Foundation
+
+/// The one-line summary that goes with a shared board. It never names an
+/// opponent: a Game Center alias is someone else's to share.
+public enum ShareResult {
+    public enum Mode: Equatable, Sendable {
+        case computer(Difficulty)
+        case passAndPlay
+        case online(localMark: Mark)
+    }
+
+    /// Nil until the game is finished.
+    public static func line(for game: UltimateGame, mode: Mode) -> String? {
+        let title = "Ultimate Tic Tac Toe"
+        let moves = "\(game.moves.count) moves"
+        switch (game.result, mode) {
+        case (.ongoing, _):
+            return nil
+        case (.won(.x), .computer(let difficulty)):
+            return "I beat the \(difficulty.label) computer at \(title) in \(moves). Can you?"
+        case (.won(.o), .computer(let difficulty)):
+            return "The \(difficulty.label) computer beat me at \(title) in \(moves). Can you do better?"
+        case (.drawn, .computer(let difficulty)):
+            return "I drew with the \(difficulty.label) computer at \(title). Can you beat it?"
+        case (.won(let mark), .passAndPlay):
+            return "\(mark.symbol) beat \(mark.opponent.symbol) at \(title) in \(moves). Who's next?"
+        case (.won(let mark), .online(let local)):
+            return mark == local
+                ? "I won an online match of \(title) in \(moves). Want to play me?"
+                : "I lost an online match of \(title) in \(moves). Think you can beat me too?"
+        case (.drawn, .passAndPlay), (.drawn, .online):
+            return "We drew at \(title) after \(moves). Who can break the tie?"
+        }
+    }
+}

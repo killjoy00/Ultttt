@@ -20,11 +20,13 @@ final class GameCenterManager: NSObject, ObservableObject {
 
     private var loadGeneration = 0
     private var didConfigureAuthentication = false
-    private var showMatchmakerWhenReady = false
+    private var entryWhenReady: OnlineEntry?
     let achievements = AchievementTracker()
     weak var statistics: GameStatisticsStore?
     /// A completed-board win on the match being viewed, first time only.
     var onVisibleOnlineWin: (() -> Void)?
+
+    private enum OnlineEntry { case matches, inviteFriend }
 
     var isOnline: Bool { currentMatch != nil }
     var canPlay: Bool {
@@ -48,9 +50,9 @@ final class GameCenterManager: NSObject, ObservableObject {
                     await self.achievements.reportProgress()
                     self.statistics?.syncOnlineLeaderboard()
                     self.refreshTurnCounts()
-                    if self.showMatchmakerWhenReady {
-                        self.showMatchmakerWhenReady = false
-                        self.presentMatchmaker()
+                    if let entry = self.entryWhenReady {
+                        self.entryWhenReady = nil
+                        self.presentMatchmaker(entry)
                     }
                 } else if let error {
                     self.errorMessage = error.localizedDescription
@@ -59,16 +61,22 @@ final class GameCenterManager: NSObject, ObservableObject {
         }
     }
 
-    func playOnline() {
+    /// Existing matches, automatch and invitations.
+    func playOnline() { open(.matches) }
+
+    /// Straight to Game Center's own invitation screen, without automatch.
+    func challengeFriend() { open(.inviteFriend) }
+
+    private func open(_ entry: OnlineEntry) {
         guard GKLocalPlayer.local.isAuthenticated else {
-            showMatchmakerWhenReady = true
+            entryWhenReady = entry
             configureAuthentication()
             if didConfigureAuthentication && !isAuthenticated {
                 errorMessage = "Sign in to Game Center on this device, then try again."
             }
             return
         }
-        presentMatchmaker()
+        presentMatchmaker(entry)
     }
 
     func showAchievements() {
@@ -238,7 +246,7 @@ final class GameCenterManager: NSObject, ObservableObject {
         }
     }
 
-    private func presentMatchmaker() {
+    private func presentMatchmaker(_ entry: OnlineEntry) {
         guard GKLocalPlayer.local.isAuthenticated else { return }
         guard !GKLocalPlayer.local.isMultiplayerGamingRestricted else {
             errorMessage = "This Game Center account can't join multiplayer games."
@@ -247,7 +255,14 @@ final class GameCenterManager: NSObject, ObservableObject {
         let request = GKMatchRequest()
         request.minPlayers = 2
         request.maxPlayers = 2
+        if entry == .inviteFriend {
+            request.inviteMessage = "Play me at Ultimate Tic Tac Toe!"
+        }
         let controller = GKTurnBasedMatchmakerViewController(matchRequest: request)
+        if entry == .inviteFriend {
+            controller.showExistingMatches = false
+            controller.matchmakingMode = .inviteOnly
+        }
         controller.turnBasedMatchmakerDelegate = self
         Self.visibleController()?.present(controller, animated: true)
     }

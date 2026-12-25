@@ -29,11 +29,30 @@ concurrency:
 
 jobs:
   screenshots:
-    name: iPhone board and Focus UI acceptance
-    runs-on: xcode-27
-    timeout-minutes: 45
+    # Every UI test runs on iOS 26 and iOS 27. On GitHub's iOS 27 image the 27.0
+    # simulator overloads the Mac until it stops responding, even with no app
+    # installed (actions/runner-images#15553), so iOS 27.2 is used there.
+    name: iPhone board and Focus UI acceptance (iOS ${{ matrix.ios }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ios: 26
+            runner: macos-26
+          - ios: 27
+            runner: xcode-27
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Use Xcode 27.2 for iOS 27.2
+        if: matrix.ios == 27
+        run: |
+          set -euo pipefail
+          ls -d /Applications/Xcode*
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_27.2*.app | head -1)"
+          # One simulator service is shared by every Xcode; restart it for this one.
+          sudo killall -9 com.apple.CoreSimulator.CoreSimulatorService || true
       - name: Verify Xcode and installed simulator runtime
         run: |
           xcodebuild -version
@@ -59,13 +78,16 @@ jobs:
             }
       - name: Select iPhone simulator
         id: device
+        env:
+          RUNTIME: ${{ matrix.ios == 27 && 'iOS-27-2' || 'iOS-26' }}
         run: |
           set -euo pipefail
           xcrun simctl list devices available -j > "$RUNNER_TEMP/available-devices.json"
           python3 - "$RUNNER_TEMP/available-devices.json" >> "$GITHUB_OUTPUT" <<'PY'
-          import json,sys
+          import json,os,sys
           entries=json.load(open(sys.argv[1]))["devices"]
-          phones=[d for group in entries.values() for d in group
+          print("Runtimes:",*entries,file=sys.stderr)
+          phones=[d for runtime,group in entries.items() if os.environ["RUNTIME"] in runtime for d in group
                   if d.get("isAvailable",True) and d["name"].startswith("iPhone")]
           for name in ("iPhone 17e", "iPhone 16e", "iPhone SE (3rd generation)",
                        "iPhone 17", "iPhone 16", "iPhone 17 Pro", "iPhone 16 Pro"):
@@ -80,7 +102,11 @@ jobs:
           else:
               sys.exit("No available iPhone simulators")
           PY
-      - name: Boot and capture both appearances
+      - name: Boot the simulator and wait until it responds quickly
+        env:
+          UDID: ${{ steps.device.outputs.udid }}
+        run: python3 tools/settle_simulator.py "$UDID"
+      - name: Capture both appearances
         id: captured
         env:
           UDID: ${{ steps.device.outputs.udid }}
@@ -88,15 +114,13 @@ jobs:
           set -euo pipefail
           mkdir -p screenshots
           sim() { python3 tools/simctl.py "$@"; }
-          sim 120 boot "$UDID" || true # bootstatus -b boots it if this did not.
-          sim 300 bootstatus "$UDID" -b
-          sim 60 status_bar "$UDID" override \
+          sim 120 status_bar "$UDID" override \
             --time "9:41" --batteryState charged --batteryLevel 100 \
             --wifiMode active --wifiBars 3 || true
           sim 180 install "$UDID" \
             "$RUNNER_TEMP/ultttt-board-qa/Build/Products/Debug-iphonesimulator/UltimateTTT.app"
           for appearance in light dark; do
-            sim 60 ui "$UDID" appearance "$appearance"
+            sim 120 ui "$UDID" appearance "$appearance"
             if [ "$appearance" = "dark" ]; then
               sim 180 launch --terminate-running-process "$UDID" com.killjoy00.ultttt \
                 -UltimateStoreScreenshot contrast -UltimateScreenshotDark
@@ -104,39 +128,85 @@ jobs:
               sim 180 launch --terminate-running-process "$UDID" com.killjoy00.ultttt \
                 -UltimateStoreScreenshot contrast
             fi
-            sleep 5
-            sim 60 io "$UDID" screenshot "screenshots/board-contrast-${appearance}.png"
+            # The first launch can still be blank after several seconds. A blank screen
+            # is about 70 KB and the drawn board over 600 KB, so wait for the board.
+            shot="screenshots/board-contrast-${appearance}.png"
+            for attempt in $(seq 1 24); do
+              sleep 5
+              sim 180 io "$UDID" screenshot "$shot"
+              size=$(wc -c < "$shot")
+              echo "$appearance attempt $attempt: $size bytes"
+              [ "$size" -ge 300000 ] && break
+            done
+            if [ "$size" -lt 300000 ]; then
+              echo "::error::The board never appeared in the $appearance screenshot"
+              exit 1
+            fi
             sim 60 terminate "$UDID" com.killjoy00.ultttt || true
           done
           test -s screenshots/board-contrast-light.png
           test -s screenshots/board-contrast-dark.png
           echo "Screenshots captured from six legitimately won boards and the forced top-left board."
-      - name: Run native interaction and large-text acceptance
+      # Separate steps: GitHub still reports which one was running if the Mac locks up.
+      # The job stops at the first failure so its log and screenshots are saved.
+      # tools/check_ui_test_list.py fails when a test is missing from this list.
+      - name: Every UI test is listed here
+        run: python3 tools/check_ui_test_list.py
+      - name: Test gameplay, large text and settings
+        timeout-minutes: 15
         env:
           UDID: ${{ steps.device.outputs.udid }}
-        run: |
-          set -euo pipefail
-          xcodebuild test-without-building \
-            -project UltimateTTT.xcodeproj \
-            -scheme UltimateTTT \
-            -configuration Debug \
-            -destination "platform=iOS Simulator,id=$UDID" \
-            -derivedDataPath "$RUNNER_TEMP/ultttt-board-qa" \
-            -resultBundlePath "$RUNNER_TEMP/GameplayQA.xcresult" \
-            -parallel-testing-enabled NO \
-            -collect-test-diagnostics never \
-            -only-testing:UltimateTTTUITests \
-            CODE_SIGNING_ALLOWED=NO
+          DERIVED_DATA: ${{ runner.temp }}/ultttt-board-qa
+        run: >-
+          python3 tools/run_ui_tests.py GameplayQA 720
+          GameplayAcceptanceTests/testPreviewCommitDirectMoveAndSavedResume
+          GameplayAcceptanceTests/testDarkLargeTextFocusControlsReachableAndPreviewCanBeCancelled
+          GameplayAcceptanceTests/testSettingsOffersRateLink
+      - name: Test rating requests
+        timeout-minutes: 13
+        env:
+          UDID: ${{ steps.device.outputs.udid }}
+          DERIVED_DATA: ${{ runner.temp }}/ultttt-board-qa
+        run: >-
+          python3 tools/run_ui_tests.py RatingQA 600
+          GameplayAcceptanceTests/testFifthGameMediumWinRequestsReview
+          GameplayAcceptanceTests/testEasyWinAndEarlyWinDoNotRequestReview
+      - name: Test Challenge a friend
+        timeout-minutes: 10
+        env:
+          UDID: ${{ steps.device.outputs.udid }}
+          DERIVED_DATA: ${{ runner.temp }}/ultttt-board-qa
+        run: >-
+          python3 tools/run_ui_tests.py ChallengeQA 420
+          GameplayAcceptanceTests/testChallengeAFriendIsEasyToFind
+      - name: Test the share image
+        timeout-minutes: 10
+        env:
+          UDID: ${{ steps.device.outputs.udid }}
+          DERIVED_DATA: ${{ runner.temp }}/ultttt-board-qa
+        run: >-
+          python3 tools/run_ui_tests.py ShareImageQA 420
+          GameplayAcceptanceTests/testShareImageShowsTheFinalBoard
+      - name: Test the share sheet
+        timeout-minutes: 10
+        env:
+          UDID: ${{ steps.device.outputs.udid }}
+          DERIVED_DATA: ${{ runner.temp }}/ultttt-board-qa
+        run: >-
+          python3 tools/run_ui_tests.py ShareSheetQA 420
+          GameplayAcceptanceTests/testFinishedGameCanBeShared
       - name: Export the screenshots the tests attached
         if: always()
         run: |
-          test -d "$RUNNER_TEMP/GameplayQA.xcresult" || exit 0
-          xcrun xcresulttool export attachments \
-            --path "$RUNNER_TEMP/GameplayQA.xcresult" --output-path "$RUNNER_TEMP/gameplay-screens"
+          for result in "$RUNNER_TEMP"/*QA.xcresult; do
+            test -d "$result" || continue
+            xcrun xcresulttool export attachments --path "$result" \
+              --output-path "$RUNNER_TEMP/gameplay-screens/$(basename "$result" .xcresult)"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Ultttt-iOS-gameplay-screens
+          name: Ultttt-iOS-gameplay-screens${{ matrix.ios == 27 && '-ios27' || '' }}
           path: ${{ runner.temp }}/gameplay-screens
           if-no-files-found: ignore
           retention-days: 30
@@ -144,15 +214,15 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Ultttt-iOS-gameplay-ui-results
-          path: ${{ runner.temp }}/GameplayQA.xcresult
+          name: Ultttt-iOS-gameplay-ui-results${{ matrix.ios == 27 && '-ios27' || '' }}
+          path: ${{ runner.temp }}/*QA.xcresult
           if-no-files-found: ignore
           retention-days: 30
       - name: Keep screenshots for visual review
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Ultttt-board-contrast-light-dark
+          name: Ultttt-board-contrast-light-dark${{ matrix.ios == 27 && '-ios27' || '' }}
           path: screenshots/board-contrast-*.png
           if-no-files-found: ignore
           retention-days: 30
