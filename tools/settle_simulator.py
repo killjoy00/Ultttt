@@ -14,7 +14,7 @@ import sys
 import tempfile
 import time
 
-FAST, QUIET, NEEDED, PAUSE = 3.0, 50, 4, 5
+FAST, QUIET, NEEDED, PAUSE = 3.0, 130, 4, 5
 
 
 def screenshot_seconds(udid, path):
@@ -27,7 +27,7 @@ def screenshot_seconds(udid, path):
     return time.monotonic() - start, done
 
 
-def main(udid, limit="480"):
+def main(udid, limit="720"):
     simctl = os.path.join(os.path.dirname(os.path.abspath(__file__)), "simctl.py")
     subprocess.run([sys.executable, simctl, "120", "boot", udid])  # bootstatus -b boots it if this did not.
     subprocess.run([sys.executable, simctl, "300", "bootstatus", udid, "-b"], check=True)
