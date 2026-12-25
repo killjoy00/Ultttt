@@ -28,7 +28,7 @@ struct ShareCard: View {
     }
 }
 
-/// Rendered only when the player picks a destination, not on every redraw.
+/// Rendered only when the share sheet asks for it, not on every redraw.
 struct SharedResult: Transferable {
     let game: UltimateGame
     let headline: String
@@ -67,11 +67,12 @@ struct ShareResultButton: View {
     let headline: String
 
     var body: some View {
+        let result = SharedResult(game: game, headline: headline, colorScheme: colorScheme)
         ShareLink(
-            item: SharedResult(game: game, headline: headline, colorScheme: colorScheme),
+            item: result,
             subject: Text("Ultimate Tic Tac Toe"),
             message: Text(verbatim: "\(headline)\n\(AppStoreLinks.ultimateTicTacToe.absoluteString)"),
-            preview: SharePreview(headline, image: Image(systemName: "square.grid.3x3.fill"))
+            preview: SharePreview(headline, image: result)
         ) {
             Label("Share result", systemImage: "square.and.arrow.up")
                 .font(.subheadline.weight(.semibold))
