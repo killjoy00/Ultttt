@@ -111,33 +111,66 @@ jobs:
           test -s screenshots/board-contrast-light.png
           test -s screenshots/board-contrast-dark.png
           echo "Screenshots captured from six legitimately won boards and the forced top-left board."
-      - name: Run native interaction and large-text acceptance
-        # A hang must end here, while the log and screenshots can still be saved.
-        timeout-minutes: 28
+      # Separate steps: GitHub still reports which one was running if the Mac locks up.
+      # tools/check_ui_test_list.py fails when a test is missing from this list.
+      - name: Every UI test is listed here
+        run: python3 tools/check_ui_test_list.py
+      - name: Test gameplay, large text and settings
+        if: success() || failure()
+        timeout-minutes: 18
         env:
           UDID: ${{ steps.device.outputs.udid }}
-        run: |
-          set -euo pipefail
-          xcodebuild test-without-building \
-            -project UltimateTTT.xcodeproj \
-            -scheme UltimateTTT \
-            -configuration Debug \
-            -destination "platform=iOS Simulator,id=$UDID" \
-            -derivedDataPath "$RUNNER_TEMP/ultttt-board-qa" \
-            -resultBundlePath "$RUNNER_TEMP/GameplayQA.xcresult" \
-            -parallel-testing-enabled NO \
-            -collect-test-diagnostics never \
-            -test-timeouts-enabled YES \
-            -default-test-execution-time-allowance 240 \
-            -maximum-test-execution-time-allowance 240 \
-            -only-testing:UltimateTTTUITests \
-            CODE_SIGNING_ALLOWED=NO
+          DERIVED_DATA: ${{ runner.temp }}/ultttt-board-qa
+        run: >-
+          python3 tools/run_ui_tests.py GameplayQA 900
+          GameplayAcceptanceTests/testPreviewCommitDirectMoveAndSavedResume
+          GameplayAcceptanceTests/testDarkLargeTextFocusControlsReachableAndPreviewCanBeCancelled
+          GameplayAcceptanceTests/testSettingsOffersRateLink
+      - name: Test rating requests
+        if: success() || failure()
+        timeout-minutes: 13
+        env:
+          UDID: ${{ steps.device.outputs.udid }}
+          DERIVED_DATA: ${{ runner.temp }}/ultttt-board-qa
+        run: >-
+          python3 tools/run_ui_tests.py RatingQA 600
+          GameplayAcceptanceTests/testFifthGameMediumWinRequestsReview
+          GameplayAcceptanceTests/testEasyWinAndEarlyWinDoNotRequestReview
+      - name: Test Challenge a friend
+        if: success() || failure()
+        timeout-minutes: 10
+        env:
+          UDID: ${{ steps.device.outputs.udid }}
+          DERIVED_DATA: ${{ runner.temp }}/ultttt-board-qa
+        run: >-
+          python3 tools/run_ui_tests.py ChallengeQA 420
+          GameplayAcceptanceTests/testChallengeAFriendIsEasyToFind
+      - name: Test the share image
+        if: success() || failure()
+        timeout-minutes: 10
+        env:
+          UDID: ${{ steps.device.outputs.udid }}
+          DERIVED_DATA: ${{ runner.temp }}/ultttt-board-qa
+        run: >-
+          python3 tools/run_ui_tests.py ShareImageQA 420
+          GameplayAcceptanceTests/testShareImageShowsTheFinalBoard
+      - name: Test the share sheet
+        if: success() || failure()
+        timeout-minutes: 10
+        env:
+          UDID: ${{ steps.device.outputs.udid }}
+          DERIVED_DATA: ${{ runner.temp }}/ultttt-board-qa
+        run: >-
+          python3 tools/run_ui_tests.py ShareSheetQA 420
+          GameplayAcceptanceTests/testFinishedGameCanBeShared
       - name: Export the screenshots the tests attached
         if: always()
         run: |
-          test -d "$RUNNER_TEMP/GameplayQA.xcresult" || exit 0
-          xcrun xcresulttool export attachments \
-            --path "$RUNNER_TEMP/GameplayQA.xcresult" --output-path "$RUNNER_TEMP/gameplay-screens"
+          for result in "$RUNNER_TEMP"/*QA.xcresult; do
+            test -d "$result" || continue
+            xcrun xcresulttool export attachments --path "$result" \
+              --output-path "$RUNNER_TEMP/gameplay-screens/$(basename "$result" .xcresult)"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -150,7 +183,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Ultttt-iOS-gameplay-ui-results
-          path: ${{ runner.temp }}/GameplayQA.xcresult
+          path: ${{ runner.temp }}/*QA.xcresult
           if-no-files-found: ignore
           retention-days: 30
       - name: Keep screenshots for visual review
