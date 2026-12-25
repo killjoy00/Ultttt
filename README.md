@@ -14,6 +14,8 @@ Native SwiftUI Ultimate Tic/Tac/Toe, targeting iOS 17+ (initial release version 
 - Optional Focus inspector with larger preview-only cells and explicit Play selected; normal board stays one-tap. The destination is derived from the actual legal move.
 - Move-by-move replay with actual board wins, forced-to-free transitions and the match outcome.
 - A rating request after a win against Medium or Hard, or an online win, once five games are finished; at most once per version and every 120 days. Settings has a Rate this app link.
+- Share a finished game: an image of the final board, a short result line and the App Store link, through the system share sheet
+- Challenge a friend from More or New game, using Game Center's own invitation screen
 - Local win/loss/draw statistics, streaks and difficulty splits; online cumulative wins leaderboard
 - Optional in-app sounds and haptics
 

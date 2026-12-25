@@ -22,6 +22,7 @@ struct ContentView: View {
     @State private var showingStatistics = false
     @State private var showingSettings = false
     @State private var showingReplay = false
+    @State private var challengeAfterNewGameSheet = false
 
     private var online: Bool { gameCenter.isOnline }
     private var displayedGame: UltimateGame { gameCenter.game ?? session.game }
@@ -39,9 +40,22 @@ struct ContentView: View {
         else { session.play(board: board, cell: cell) }
     }
 
+    /// Covers our own sheets, the share sheet and Game Center alike.
     private var isPresentingSheet: Bool {
-        showingNewGame || showingRules || showingShop || showingTutorial ||
-            showingStatistics || showingSettings || showingReplay
+        UIApplication.shared.connectedScenes
+            .compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController?.presentedViewController }
+            .isEmpty == false
+    }
+
+    private var shareHeadline: String? {
+        if online {
+            guard let mark = gameCenter.localMark else { return nil }
+            return ShareResult.line(for: displayedGame, mode: .online(localMark: mark))
+        }
+        return ShareResult.line(
+            for: displayedGame,
+            mode: session.mode == .solo ? .computer(session.difficulty) : .passAndPlay
+        )
     }
 
     private func considerReview(after win: ReviewPromptPolicy.Win) {
@@ -91,13 +105,10 @@ struct ContentView: View {
 
                 gameActions
                 if displayedGame.result.isFinished {
-                    Button { showingReplay = true } label: {
-                        Label("Watch the game replay", systemImage: "play.rectangle")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(GameStyle.x)
-                            .frame(maxWidth: .infinity).padding(.top, 4)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) { finishedGameActions }
+                        VStack(spacing: 4) { finishedGameActions }
                     }
-                    .buttonStyle(.plain)
                 } else if !online && session.game.moves.isEmpty {
                     Button { showingTutorial = true } label: {
                         Label("New here? Try the tutorial", systemImage: "hand.tap")
@@ -128,10 +139,15 @@ struct ContentView: View {
                     .accessibilityLabel("Advertisement")
             }
         }
-        .sheet(isPresented: $showingNewGame) {
-            NewGameSheet(mode: session.mode, difficulty: session.difficulty) { mode, difficulty in
+        .sheet(isPresented: $showingNewGame, onDismiss: {
+            // Game Center can only appear once this sheet has gone.
+            guard challengeAfterNewGameSheet else { return }
+            challengeAfterNewGameSheet = false
+            gameCenter.challengeFriend()
+        }) {
+            NewGameSheet(mode: session.mode, difficulty: session.difficulty, onStart: { mode, difficulty in
                 session.startNewGame(mode: mode, difficulty: difficulty)
-            }
+            }, onChallengeFriend: { challengeAfterNewGameSheet = true })
         }
         .sheet(isPresented: $showingRules) {
             RulesSheet()
@@ -203,6 +219,8 @@ struct ContentView: View {
             Spacer(minLength: 8)
 
             Menu {
+                Button("Challenge a friend", systemImage: "person.badge.plus") { gameCenter.challengeFriend() }
+                    .accessibilityIdentifier("challenge-friend-menu")
                 Button("Interactive tutorial", systemImage: "hand.tap") { showingTutorial = true }
                 Button("Quick rules", systemImage: "questionmark.circle") { showingRules = true }
                 Button("Statistics", systemImage: "chart.bar") { showingStatistics = true }
@@ -438,6 +456,21 @@ struct ContentView: View {
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title), \(value)")
+    }
+
+    @ViewBuilder
+    private var finishedGameActions: some View {
+        if let shareHeadline {
+            ShareResultButton(game: displayedGame, headline: shareHeadline)
+        }
+        Button { showingReplay = true } label: {
+            Label("Watch replay", systemImage: "play.rectangle")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(GameStyle.x)
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("watch-replay")
     }
 
     private var gameActions: some View {
@@ -734,11 +767,15 @@ struct NewGameSheet: View {
     @State private var selectedMode: GameMode
     @State private var selectedDifficulty: Difficulty
     let onStart: (GameMode, Difficulty) -> Void
+    let onChallengeFriend: () -> Void
 
-    init(mode: GameMode, difficulty: Difficulty, onStart: @escaping (GameMode, Difficulty) -> Void) {
+    init(mode: GameMode, difficulty: Difficulty,
+         onStart: @escaping (GameMode, Difficulty) -> Void,
+         onChallengeFriend: @escaping () -> Void) {
         _selectedMode = State(initialValue: mode)
         _selectedDifficulty = State(initialValue: difficulty)
         self.onStart = onStart
+        self.onChallengeFriend = onChallengeFriend
     }
 
     var body: some View {
@@ -785,6 +822,22 @@ struct NewGameSheet: View {
                             .background(GameStyle.x, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                     .buttonStyle(.plain)
+
+                    Button {
+                        onChallengeFriend()
+                        dismiss()
+                    } label: {
+                        Label("Challenge a friend online", systemImage: "person.badge.plus")
+                            .font(.headline)
+                            .foregroundStyle(GameStyle.text)
+                            .frame(maxWidth: .infinity, minHeight: 50)
+                            .background(GameStyle.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .strokeBorder(GameStyle.outline))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Opens Game Center to invite someone")
+                    .accessibilityIdentifier("challenge-friend")
                 }
                 .padding(24)
             }

@@ -17,15 +17,22 @@ struct AppStoreScreenshotHost: View {
 
     init(scenario: String) {
         self.scenario = scenario
-        let gameSession = GameSession()
+        // Isolated storage: a fixture must never replace a saved game.
+        let suite = "com.killjoy00.ultttt.store-screenshots"
+        let storage = UserDefaults(suiteName: suite)!
+        storage.removePersistentDomain(forName: suite)
+        let gameSession = GameSession(storage: storage)
         if scenario == "contrast" {
             gameSession.prepareBoardContrastScreenshot()
+        } else if scenario == "sharecard" {
+            gameSession.prepareNearWin(mode: .solo, difficulty: .medium)
+            gameSession.play(board: 6, cell: 6)
         } else {
             gameSession.prepareStoreScreenshot()
         }
         _session = StateObject(wrappedValue: gameSession)
 
-        let sampleStats = GameStatisticsStore()
+        let sampleStats = GameStatisticsStore(storage: storage)
         let sampleOutcomes: [(GameResult, Difficulty, Int)] = [
             (.won(.x), .medium, 37),
             (.won(.o), .hard, 42),
@@ -45,13 +52,23 @@ struct AppStoreScreenshotHost: View {
         Group {
             switch scenario {
             case "setup":
-                NewGameSheet(mode: .solo, difficulty: .medium) { _, _ in }
+                NewGameSheet(mode: .solo, difficulty: .medium, onStart: { _, _ in }, onChallengeFriend: {})
             case "tutorial":
                 TutorialSheet()
             case "statistics":
                 StatisticsSheet(statistics: statistics) {}
             case "settings":
                 GameSettingsSheet()
+            case "sharecard":
+                // The exact image the share sheet hands over, for visual review.
+                if let image = try? SharedResult(
+                    game: session.game,
+                    headline: ShareResult.line(for: session.game, mode: .computer(.medium)) ?? "",
+                    colorScheme: ProcessInfo.processInfo.arguments.contains("-UltimateScreenshotDark") ? .dark : .light
+                ).image() {
+                    Image(uiImage: image).resizable().scaledToFit()
+                        .accessibilityIdentifier("share-card-image")
+                }
             case "iap":
                 // DEBUG-only, disabled visual pricing preview. The sheet itself
                 // is the real shipping SwiftUI view, with the verified US price.

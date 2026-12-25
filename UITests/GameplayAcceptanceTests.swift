@@ -61,6 +61,54 @@ final class GameplayAcceptanceTests: XCTestCase {
                        "The first finished game must not ask")
     }
 
+    func testFinishedGameCanBeShared() {
+        continueAfterFailure = false
+        let app = launch(extra: ["-UltimateQANearWinEasy"])
+        XCTAssertTrue(cell(app, 6, 6).waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["share-result"].exists, "Nothing to share mid-game")
+        winFromNearWin(app)
+        let share = app.buttons["share-result"].firstMatch
+        XCTAssertTrue(share.waitForExistence(timeout: 5))
+        reveal(share, in: app)
+        capture(app, "Finished-game-actions")
+        share.tap()
+        let sheet = app.otherElements["ActivityListView"].firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 15))
+        capture(app, "Share-sheet")
+    }
+
+    func testShareImageShowsTheFinalBoard() {
+        continueAfterFailure = false
+        for dark in [false, true] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-UltimateStoreScreenshot", "sharecard"] +
+                (dark ? ["-UltimateScreenshotDark"] : [])
+            app.launch()
+            XCTAssertTrue(app.images["share-card-image"].waitForExistence(timeout: 10))
+            capture(app, dark ? "Share-image-dark" : "Share-image-light")
+            app.terminate()
+        }
+    }
+
+    func testChallengeAFriendIsEasyToFind() {
+        continueAfterFailure = false
+        let app = launch()
+        XCTAssertTrue(app.buttons["More options"].waitForExistence(timeout: 10))
+        app.buttons["More options"].tap()
+        XCTAssertTrue(app.buttons["Challenge a friend"].waitForExistence(timeout: 5))
+        capture(app, "More-menu-challenge")
+        app.terminate()
+        let again = launch()
+        let newGame = again.buttons["New game"].firstMatch
+        XCTAssertTrue(newGame.waitForExistence(timeout: 10))
+        reveal(newGame, in: again)
+        newGame.tap()
+        let challenge = again.buttons["challenge-friend"].firstMatch
+        XCTAssertTrue(challenge.waitForExistence(timeout: 5))
+        XCTAssertTrue(challenge.isHittable, "Must be visible without scrolling")
+        capture(again, "New-game-challenge")
+    }
+
     func testSettingsOffersRateLink() {
         continueAfterFailure = false
         let app = launch()
