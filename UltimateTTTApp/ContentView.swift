@@ -84,58 +84,102 @@ struct ContentView: View {
         requestReview()
     }
 
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                header
-                modeControls
-                turnPanel
-
-                let snapshot = displayedGame
-                let context = boardContext
-                UltimateBoardView(game: snapshot, canInteract: canPlay) { board, cell in
-                    playMove(board: board, cell: cell, snapshot: snapshot, context: context)
+    @ViewBuilder
+    private var gameScreen: some View {
+        switch BoardLayout.choose(width: contentSize.width, height: contentSize.height) {
+        case .column(let maxWidth):
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    header
+                    modeControls
+                    turnPanel
+                    board
+                    moveFocus
+                    belowBoard
                 }
-                .padding(.vertical, 2)
-                .onGeometryChange(for: CGFloat.self) { proxy in
-                    proxy.frame(in: .named(Self.boardColumn)).maxY
-                } action: { boardBottom = $0 }
-                MoveFocusView(game: snapshot, canInteract: canPlay) { board, cell in
-                    playMove(board: board, cell: cell, snapshot: snapshot, context: context)
-                }
-                .id(context)
-                if snapshot.macroWinningLine != nil {
-                    Text("Dashed outlines mark the whole-match winning boards.")
-                        .font(.caption).foregroundStyle(GameStyle.muted)
-                }
-
-                if !online {
-                    scoreboard
-                }
-
-                gameActions
-                if displayedGame.result.isFinished {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 10) { finishedGameActions }
-                        VStack(spacing: 4) { finishedGameActions }
-                    }
-                } else if !online && session.game.moves.isEmpty {
-                    Button { showingTutorial = true } label: {
-                        Label("New here? Try the tutorial", systemImage: "hand.tap")
-                            .font(.subheadline)
-                            .foregroundStyle(GameStyle.muted)
-                            .frame(maxWidth: .infinity).padding(.top, 4)
-                    }
-                    .buttonStyle(.plain)
-                }
+                .frame(maxWidth: maxWidth)
+                .padding(.horizontal, 16)
+                .padding(.top, 18)
+                .padding(.bottom, 28)
+                .frame(maxWidth: .infinity)
+                .coordinateSpace(.named(Self.boardColumn))
             }
-            .frame(maxWidth: 520)
-            .padding(.horizontal, 16)
-            .padding(.top, 18)
-            .padding(.bottom, 28)
-            .frame(maxWidth: .infinity)
-            .coordinateSpace(.named(Self.boardColumn))
+        case .sideBySide(let panelWidth):
+            // Measured inside the banner, so the board shrinks rather than hides.
+            GeometryReader { proxy in
+                let side = BoardLayout.boardSide(width: proxy.size.width, height: proxy.size.height,
+                                                 panelWidth: panelWidth)
+                HStack(spacing: BoardLayout.margin) {
+                    board.frame(width: side, height: side)
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 14) {
+                            header
+                            modeControls
+                            turnPanel
+                            moveFocus
+                            belowBoard
+                        }
+                        .padding(.vertical, BoardLayout.margin)
+                    }
+                    .frame(width: panelWidth)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .coordinateSpace(.named(Self.boardColumn))
+            }
         }
+    }
+
+    private var board: some View {
+        let snapshot = displayedGame
+        let context = boardContext
+        return UltimateBoardView(game: snapshot, canInteract: canPlay) { board, cell in
+            playMove(board: board, cell: cell, snapshot: snapshot, context: context)
+        }
+        .padding(.vertical, 2)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.frame(in: .named(Self.boardColumn)).maxY
+        } action: { boardBottom = $0 }
+    }
+
+    private var moveFocus: some View {
+        let snapshot = displayedGame
+        let context = boardContext
+        return MoveFocusView(game: snapshot, canInteract: canPlay) { board, cell in
+            playMove(board: board, cell: cell, snapshot: snapshot, context: context)
+        }
+        .id(context)
+    }
+
+    @ViewBuilder
+    private var belowBoard: some View {
+        if displayedGame.macroWinningLine != nil {
+            Text("Dashed outlines mark the whole-match winning boards.")
+                .font(.caption).foregroundStyle(GameStyle.muted)
+        }
+
+        if !online {
+            scoreboard
+        }
+
+        gameActions
+        if displayedGame.result.isFinished {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { finishedGameActions }
+                VStack(spacing: 4) { finishedGameActions }
+            }
+        } else if !online && session.game.moves.isEmpty {
+            Button { showingTutorial = true } label: {
+                Label("New here? Try the tutorial", systemImage: "hand.tap")
+                    .font(.subheadline)
+                    .foregroundStyle(GameStyle.muted)
+                    .frame(maxWidth: .infinity).padding(.top, 4)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    var body: some View {
+        gameScreen
         .scrollIndicators(.hidden)
         .background(GameStyle.background.ignoresSafeArea())
         .foregroundStyle(GameStyle.text)
@@ -222,8 +266,9 @@ struct ContentView: View {
     private var banner: some View {
         // Wait for real measurements so the first request has the right size.
         if contentSize.width > 0, boardBottom > 0 {
+            let layout = BoardLayout.choose(width: contentSize.width, height: contentSize.height)
             let adSize = AdBanner.size(width: contentSize.width, contentHeight: contentSize.height,
-                                       boardBottom: boardBottom)
+                                       boardBottom: boardBottom, boardIsBesideControls: layout.isSideBySide)
             #if DEBUG
             if ads.usesTestStandIns {
                 Text("Test ad")
@@ -362,7 +407,7 @@ struct ContentView: View {
                 }
             } label: {
                 HStack(spacing: 7) {
-                    Image(systemName: online ? "iphone" : "person.2.fill")
+                    Image(systemName: online ? GameStyle.deviceSymbol : "person.2.fill")
                     Text(online ? "Local game" :
                          gameCenter.yourTurnCount > 0 ? "Your turn (\(gameCenter.yourTurnCount))" : "Play online")
                 }

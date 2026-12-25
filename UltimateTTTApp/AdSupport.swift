@@ -137,9 +137,11 @@ struct AdBanner: UIViewRepresentable {
     /// whole board stays visible above it, otherwise the smaller one that keeps
     /// the shape of the original banner.
     @MainActor
-    static func size(width: CGFloat, contentHeight: CGFloat, boardBottom: CGFloat) -> AdSize {
+    static func size(width: CGFloat, contentHeight: CGFloat, boardBottom: CGFloat,
+                     boardIsBesideControls: Bool) -> AdSize {
         let large = largeAnchoredAdaptiveBanner(width: width)
-        if BannerPolicy.fits(bannerHeight: large.size.height, contentHeight: contentHeight,
+        // Beside the controls, the board's height is whatever the banner leaves.
+        if !boardIsBesideControls, BannerPolicy.fits(bannerHeight: large.size.height, contentHeight: contentHeight,
                              boardBottom: boardBottom) {
             return large
         }
