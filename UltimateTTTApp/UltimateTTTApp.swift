@@ -13,6 +13,7 @@ struct UltimateTTTApp: App {
     @StateObject private var purchases = PurchaseManager()
     @StateObject private var ads = AdManager()
     @StateObject private var statistics = GameStatisticsStore()
+    @StateObject private var engagement = EngagementStore()
     @AppStorage(AppearancePreference.storageKey) private var appearance = AppearancePreference.system.rawValue
     @AppStorage("ultttt.first-launch-tutorial.acknowledged.v1")
     private var hasChosenOnboarding = false
@@ -43,7 +44,8 @@ struct UltimateTTTApp: App {
                 gameCenter: gameCenter,
                 purchases: purchases,
                 ads: ads,
-                statistics: statistics
+                statistics: statistics,
+                engagement: engagement
             )
             .preferredColorScheme(AppearancePreference(rawValue: appearance)?.colorScheme)
             .fullScreenCover(isPresented: $showingFirstLaunchTutorial) {

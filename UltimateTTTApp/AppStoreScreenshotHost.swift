@@ -13,6 +13,7 @@ struct AppStoreScreenshotHost: View {
     @StateObject private var purchases = PurchaseManager()
     @StateObject private var ads = AdManager()
     @StateObject private var statistics: GameStatisticsStore
+    @StateObject private var engagement = EngagementStore()
 
     init(scenario: String) {
         self.scenario = scenario
@@ -58,7 +59,8 @@ struct AppStoreScreenshotHost: View {
             default:
                 ContentView(
                     session: session, gameCenter: gameCenter,
-                    purchases: purchases, ads: ads, statistics: statistics
+                    purchases: purchases, ads: ads, statistics: statistics,
+                    engagement: engagement
                 )
             }
         }

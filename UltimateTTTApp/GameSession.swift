@@ -31,6 +31,10 @@ final class GameSession: ObservableObject {
     var onSoloWin: (() -> Void)?
     var onSoloGameFinished: ((UUID, GameResult, Difficulty, Int) -> Void)?
     var onSoloGameReopened: ((UUID) -> Void)?
+    /// +1 when a pass-and-play game finishes, -1 when its last move is undone.
+    var onPassAndPlayCountChange: ((Int) -> Void)?
+    /// A win the player just made on screen, never one restored at launch.
+    var onLiveSoloWin: ((Difficulty) -> Void)?
 
     private struct SavedSession: Codable {
         let game: UltimateGame
@@ -116,6 +120,31 @@ final class GameSession: ObservableObject {
     }
     #endif
 
+    #if DEBUG
+    /// A legal game with X to move in the bottom-left board. That board decides
+    /// the match for either side, and square 6 wins it for X. Never saved.
+    func prepareNearWin(mode: GameMode, difficulty: Difficulty) {
+        gameID = UUID()
+        self.mode = mode
+        self.difficulty = difficulty
+        isThinking = false
+        achievementCreditedForCurrentGame = false
+        scores = MatchScores(xWins: 2, oWins: 2, draws: 0)
+        let moves: [(Int, Int)] = [
+            (0, 7), (7, 4), (4, 1), (1, 7), (7, 8), (8, 2), (2, 3), (3, 2), (2, 7), (7, 1), (1, 3),
+            (3, 3), (3, 1), (1, 2), (2, 5), (5, 0), (0, 6), (6, 1), (1, 6), (6, 5), (5, 4), (4, 0),
+            (0, 8), (8, 5), (5, 8), (8, 8), (2, 4), (4, 2), (1, 4), (4, 6), (6, 8), (4, 3), (3, 5),
+            (5, 2), (6, 0), (7, 7), (1, 1), (1, 8), (3, 7), (3, 0), (6, 7), (6, 4), (3, 4), (5, 6)
+        ]
+        var next = UltimateGame()
+        for (board, cell) in moves {
+            precondition(next.play(Move(board: board, cell: cell)))
+        }
+        precondition(next.legalBoards == [6] && next.currentPlayer == .x)
+        game = next
+    }
+    #endif
+
     func startNewGame(mode: GameMode, difficulty: Difficulty) {
         gameID = UUID()
         isThinking = false
@@ -147,6 +176,7 @@ final class GameSession: ObservableObject {
             achievementCreditedForCurrentGame = true
             onSoloWin?()
         }
+        if mode == .solo, game.result == .won(.x) { onLiveSoloWin?(difficulty) }
         save()
         resumeComputerTurn()
     }
@@ -212,6 +242,7 @@ final class GameSession: ObservableObject {
     }
 
     private func record(_ result: GameResult, change: Int) {
+        if mode == .twoPlayer && result.isFinished { onPassAndPlayCountChange?(change) }
         switch result {
         case .won(.x): scores.xWins = max(0, scores.xWins + change)
         case .won(.o): scores.oWins = max(0, scores.oWins + change)

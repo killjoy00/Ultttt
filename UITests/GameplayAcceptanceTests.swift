@@ -1,12 +1,13 @@
 import XCTest
 
 final class GameplayAcceptanceTests: XCTestCase {
-    private func launch(dark: Bool = false, largeText: Bool = false, resume: Bool = false) -> XCUIApplication {
+    private func launch(dark: Bool = false, largeText: Bool = false, resume: Bool = false,
+                        extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-UltimateGameplayQA"] +
             (dark ? ["-UltimateQADark"] : []) +
             (largeText ? ["-UltimateQALargeText"] : []) +
-            (resume ? ["-UltimateQAResume"] : [])
+            (resume ? ["-UltimateQAResume"] : []) + extra
         app.launch()
         return app
     }
@@ -28,6 +29,48 @@ final class GameplayAcceptanceTests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    private func winFromNearWin(_ app: XCUIApplication) {
+        let winning = cell(app, 6, 6)
+        XCTAssertTrue(winning.waitForExistence(timeout: 10))
+        reveal(winning, in: app)
+        winning.tap()
+        let status = app.descendants(matching: .any)["turn-status"].firstMatch
+        let won = NSPredicate(format: "label CONTAINS 'You win!'")
+        wait(for: [expectation(for: won, evaluatedWith: status)], timeout: 5)
+    }
+
+    func testFifthGameMediumWinRequestsReview() {
+        continueAfterFailure = false
+        let app = launch(extra: ["-UltimateQANearWinMedium", "-UltimateQAFourFinishedGames"])
+        winFromNearWin(app)
+        XCTAssertTrue(app.staticTexts["qa-review-requested"].waitForExistence(timeout: 8))
+        capture(app, "Rating-request-after-medium-win")
+    }
+
+    func testEasyWinAndEarlyWinDoNotRequestReview() {
+        continueAfterFailure = false
+        let easy = launch(extra: ["-UltimateQANearWinEasy", "-UltimateQAFourFinishedGames"])
+        winFromNearWin(easy)
+        XCTAssertFalse(easy.staticTexts["qa-review-requested"].waitForExistence(timeout: 4))
+        easy.terminate()
+        let early = launch(extra: ["-UltimateQANearWinMedium"])
+        winFromNearWin(early)
+        XCTAssertFalse(early.staticTexts["qa-review-requested"].waitForExistence(timeout: 4),
+                       "The first finished game must not ask")
+    }
+
+    func testSettingsOffersRateLink() {
+        continueAfterFailure = false
+        let app = launch()
+        XCTAssertTrue(app.buttons["More options"].waitForExistence(timeout: 10))
+        app.buttons["More options"].tap()
+        app.buttons["Settings"].tap()
+        let rate = app.descendants(matching: .any)["rate-this-app"].firstMatch
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        reveal(rate, in: app)
+        capture(app, "Settings-rate-link")
     }
 
     func testPreviewCommitDirectMoveAndSavedResume() {

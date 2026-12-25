@@ -45,14 +45,15 @@ jobs:
           set -euo pipefail
           swift tools/generate-app-icon.swift
           xcodegen generate
-          xcodebuild build \
+          # The tests are built here too, before a simulator is competing for the machine.
+          xcodebuild build-for-testing \
             -project UltimateTTT.xcodeproj \
             -scheme UltimateTTT \
             -configuration Debug \
             -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/ultttt-board-qa" \
-            CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/board-qa-build.log" 2>&1 || {
+            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/board-qa-build.log" 2>&1 || {
               tail -100 "$RUNNER_TEMP/board-qa-build.log"
               exit 1
             }
@@ -86,35 +87,26 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p screenshots
-          python3 - "$UDID" <<'PY'
-          import subprocess,sys
-          udid=sys.argv[1]
-          for cmd,seconds in (
-              (["xcrun","simctl","boot",udid],120),
-              (["xcrun","simctl","bootstatus",udid,"-b"],300),
-          ):
-              print("Running:",*cmd,flush=True)
-              try: subprocess.run(cmd,check=True,timeout=seconds)
-              except subprocess.TimeoutExpired:
-                  sys.exit("Simulator boot timed out")
-          PY
-          xcrun simctl status_bar "$UDID" override \
+          sim() { python3 tools/simctl.py "$@"; }
+          sim 120 boot "$UDID" || true # bootstatus -b boots it if this did not.
+          sim 300 bootstatus "$UDID" -b
+          sim 60 status_bar "$UDID" override \
             --time "9:41" --batteryState charged --batteryLevel 100 \
             --wifiMode active --wifiBars 3 || true
-          xcrun simctl install "$UDID" \
+          sim 180 install "$UDID" \
             "$RUNNER_TEMP/ultttt-board-qa/Build/Products/Debug-iphonesimulator/UltimateTTT.app"
           for appearance in light dark; do
-            xcrun simctl ui "$UDID" appearance "$appearance"
+            sim 60 ui "$UDID" appearance "$appearance"
             if [ "$appearance" = "dark" ]; then
-              xcrun simctl launch "$UDID" com.killjoy00.ultttt \
+              sim 180 launch --terminate-running-process "$UDID" com.killjoy00.ultttt \
                 -UltimateStoreScreenshot contrast -UltimateScreenshotDark
             else
-              xcrun simctl launch "$UDID" com.killjoy00.ultttt \
+              sim 180 launch --terminate-running-process "$UDID" com.killjoy00.ultttt \
                 -UltimateStoreScreenshot contrast
             fi
             sleep 5
-            xcrun simctl io "$UDID" screenshot "screenshots/board-contrast-${appearance}.png"
-            xcrun simctl terminate "$UDID" com.killjoy00.ultttt || true
+            sim 60 io "$UDID" screenshot "screenshots/board-contrast-${appearance}.png"
+            sim 60 terminate "$UDID" com.killjoy00.ultttt || true
           done
           test -s screenshots/board-contrast-light.png
           test -s screenshots/board-contrast-dark.png
@@ -124,7 +116,7 @@ jobs:
           UDID: ${{ steps.device.outputs.udid }}
         run: |
           set -euo pipefail
-          xcodebuild test \
+          xcodebuild test-without-building \
             -project UltimateTTT.xcodeproj \
             -scheme UltimateTTT \
             -configuration Debug \
@@ -132,8 +124,22 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/ultttt-board-qa" \
             -resultBundlePath "$RUNNER_TEMP/GameplayQA.xcresult" \
             -parallel-testing-enabled NO \
+            -collect-test-diagnostics never \
             -only-testing:UltimateTTTUITests \
             CODE_SIGNING_ALLOWED=NO
+      - name: Export the screenshots the tests attached
+        if: always()
+        run: |
+          test -d "$RUNNER_TEMP/GameplayQA.xcresult" || exit 0
+          xcrun xcresulttool export attachments \
+            --path "$RUNNER_TEMP/GameplayQA.xcresult" --output-path "$RUNNER_TEMP/gameplay-screens"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Ultttt-iOS-gameplay-screens
+          path: ${{ runner.temp }}/gameplay-screens
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Keep native UI results and attached screenshots
         if: always()
         uses: actions/upload-artifact@v4

@@ -1,4 +1,6 @@
+import StoreKit
 import SwiftUI
+import UIKit
 import UltimateTTTCore
 
 struct ContentView: View {
@@ -7,7 +9,11 @@ struct ContentView: View {
     @ObservedObject var purchases: PurchaseManager
     @ObservedObject var ads: AdManager
     @ObservedObject var statistics: GameStatisticsStore
+    @ObservedObject var engagement: EngagementStore
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.requestReview) private var requestReview
+    /// The game whose win may lead to a rating request.
+    @State private var reviewContext: String?
 
     @State private var showingNewGame = false
     @State private var showingRules = false
@@ -31,6 +37,30 @@ struct ContentView: View {
               displayedGame.canPlay(Move(board: board, cell: cell)) else { return }
         if online { gameCenter.submitMove(board: board, cell: cell) }
         else { session.play(board: board, cell: cell) }
+    }
+
+    private var isPresentingSheet: Bool {
+        showingNewGame || showingRules || showingShop || showingTutorial ||
+            showingStatistics || showingSettings || showingReplay
+    }
+
+    private func considerReview(after win: ReviewPromptPolicy.Win) {
+        guard engagement.shouldRequestReview(after: win, history: statistics.history) else { return }
+        reviewContext = boardContext
+    }
+
+    /// Lets the winning board land first, then asks only if the player is
+    /// still looking at that same finished game.
+    private func requestReviewIfStillOnWin() async {
+        guard let context = reviewContext else { return }
+        try? await Task.sleep(for: .milliseconds(1_400))
+        guard !Task.isCancelled else { return }
+        reviewContext = nil
+        guard boardContext == context, displayedGame.result.isFinished,
+              UIApplication.shared.applicationState == .active, !isPresentingSheet,
+              gameCenter.errorMessage == nil else { return }
+        engagement.recordReviewRequest(game: context)
+        requestReview()
     }
 
     var body: some View {
@@ -132,10 +162,14 @@ struct ContentView: View {
                 statistics.recordSolo(id: id, result: result, difficulty: difficulty, moves: moves)
             }
             session.onSoloGameReopened = { id in statistics.reopenSolo(id: id) }
+            session.onPassAndPlayCountChange = { engagement.recordPassAndPlay(change: $0) }
+            session.onLiveSoloWin = { considerReview(after: .computer($0)) }
+            gameCenter.onVisibleOnlineWin = { considerReview(after: .online) }
             session.recordCompletedGameIfNeeded()
             session.resumeComputerTurn()
             gameCenter.refreshTurnCounts()
         }
+        .task(id: reviewContext) { await requestReviewIfStillOnWin() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 gameCenter.refreshTurnCounts()
@@ -823,7 +857,8 @@ private struct RulesSheet: View {
         gameCenter: GameCenterManager(),
         purchases: PurchaseManager(),
         ads: AdManager(),
-        statistics: GameStatisticsStore()
+        statistics: GameStatisticsStore(),
+        engagement: EngagementStore()
     )
     .preferredColorScheme(.light)
 }
@@ -834,7 +869,8 @@ private struct RulesSheet: View {
         gameCenter: GameCenterManager(),
         purchases: PurchaseManager(),
         ads: AdManager(),
-        statistics: GameStatisticsStore()
+        statistics: GameStatisticsStore(),
+        engagement: EngagementStore()
     )
     .preferredColorScheme(.dark)
 }

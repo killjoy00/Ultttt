@@ -23,6 +23,8 @@ final class GameCenterManager: NSObject, ObservableObject {
     private var showMatchmakerWhenReady = false
     let achievements = AchievementTracker()
     weak var statistics: GameStatisticsStore?
+    /// A completed-board win on the match being viewed, first time only.
+    var onVisibleOnlineWin: (() -> Void)?
 
     var isOnline: Bool { currentMatch != nil }
     var canPlay: Bool {
@@ -316,6 +318,10 @@ final class GameCenterManager: NSObject, ObservableObject {
             }
             statistics?.recordOnline(matchID: match.matchID, outcome: outcome, moves: completed.moves.count)
             if outcome == .win { achievements.recordOnlineWin(matchID: match.matchID) }
+            // A forfeit is a win on paper only, so it is not reported as one here.
+            if outcome == .win, knownGame != nil, completed.result.isFinished {
+                onVisibleOnlineWin?()
+            }
         } catch {
             // Retry the result when Game Center delivers another update.
         }
