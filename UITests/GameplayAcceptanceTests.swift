@@ -74,6 +74,7 @@ final class GameplayAcceptanceTests: XCTestCase {
         share.tap()
         let sheet = app.otherElements["ActivityListView"].firstMatch
         XCTAssertTrue(sheet.waitForExistence(timeout: 15))
+        Thread.sleep(forTimeInterval: 4) // Its icons and preview load after it opens.
         capture(app, "Share-sheet")
     }
 
