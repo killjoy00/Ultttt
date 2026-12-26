@@ -75,6 +75,17 @@ final class IPadAcceptanceTests: XCTestCase {
         }
     }
 
+    /// A tap can return before the move is drawn, so give it a moment. A tap
+    /// that was really lost still fails, with a picture.
+    @MainActor
+    private func assertMark(_ mark: String, on cell: String, in app: XCUIApplication) {
+        let square = app.buttons.matching(identifier: cell)
+            .matching(NSPredicate(format: "label CONTAINS %@", ", " + mark)).firstMatch
+        let played = square.waitForExistence(timeout: 5)
+        if !played { capture(app, "missing-\(mark)-\(cell)") }
+        XCTAssertTrue(played, "\(mark) never appeared on \(cell)")
+    }
+
     @MainActor
     func testPassAndPlaySurvivesRotation() {
         let app = launch()
@@ -82,12 +93,12 @@ final class IPadAcceptanceTests: XCTestCase {
         XCTAssertTrue(app.frame.contains(newGame.frame), "Main buttons visible without scrolling")
         app.buttons["board-0-cell-4"].firstMatch.tap()
         rotate(app, landscape: true)
-        XCTAssertTrue(app.buttons["board-0-cell-4"].firstMatch.label.contains(", X"))
+        assertMark("X", on: "board-0-cell-4", in: app)
         app.buttons["board-4-cell-0"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["board-4-cell-0"].firstMatch.label.contains(", O"))
+        assertMark("O", on: "board-4-cell-0", in: app)
         rotate(app, landscape: false)
-        XCTAssertTrue(app.buttons["board-0-cell-4"].firstMatch.label.contains(", X"))
-        XCTAssertTrue(app.buttons["board-4-cell-0"].firstMatch.label.contains(", O"))
+        assertMark("X", on: "board-0-cell-4", in: app)
+        assertMark("O", on: "board-4-cell-0", in: app)
     }
 
     @MainActor
