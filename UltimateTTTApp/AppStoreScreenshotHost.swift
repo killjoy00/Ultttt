@@ -24,6 +24,12 @@ struct AppStoreScreenshotHost: View {
         let gameSession = GameSession(storage: storage)
         if scenario == "contrast" {
             gameSession.prepareBoardContrastScreenshot()
+        } else if scenario == "nearwin" {
+            gameSession.prepareNearWin(mode: .solo, difficulty: .hard)
+        } else if scenario == "computer" {
+            gameSession.prepareNearWin(mode: .solo, difficulty: .medium, movesPlayed: 22)
+        } else if scenario == "online" {
+            gameSession.prepareNearWin(mode: .twoPlayer, difficulty: .medium, movesPlayed: 32)
         } else if scenario == "sharecard" {
             gameSession.prepareNearWin(mode: .solo, difficulty: .medium)
             gameSession.play(board: 6, cell: 6)
@@ -72,6 +78,9 @@ struct AppStoreScreenshotHost: View {
                     engagement: engagement
                 )
             }
+        }
+        .onAppear {
+            if scenario == "online" { gameCenter.stageOnlineScreenshot(game: session.game) }
         }
         .preferredColorScheme(
             ProcessInfo.processInfo.arguments.contains("-UltimateScreenshotDark") ||

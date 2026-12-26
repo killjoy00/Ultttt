@@ -78,6 +78,26 @@ final class GameplayAcceptanceTests: XCTestCase {
         capture(app, "Share-sheet")
     }
 
+    /// The five proposed App Store scenes, captured from the running app.
+    func testStoreScenesRender() {
+        continueAfterFailure = false
+        for (scene, expected) in [("nearwin", "Your move"), ("board", "turn"), ("online", "Your turn"),
+                                  ("computer", "Your move"), ("tutorial", "")] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-UltimateStoreScreenshot", scene]
+            app.launch()
+            if expected.isEmpty {
+                XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 10))
+            } else {
+                let status = app.descendants(matching: .any)["turn-status"].firstMatch
+                XCTAssertTrue(status.waitForExistence(timeout: 10))
+                XCTAssertTrue(status.label.contains(expected), "\(scene): \(status.label)")
+            }
+            capture(app, "Store-scene-\(scene)")
+            app.terminate()
+        }
+    }
+
     func testShareImageShowsTheFinalBoard() {
         continueAfterFailure = false
         for dark in [false, true] {

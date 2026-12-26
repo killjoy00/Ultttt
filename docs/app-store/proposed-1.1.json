@@ -1,0 +1,37 @@
+{
+  "status": "PROPOSED for 1.1. Not applied. Needs owner approval before any App Store Connect change.",
+  "screenshots": [
+    {
+      "scene": "nearwin",
+      "title": "ONE MOVE\nFROM GLORY"
+    },
+    {
+      "scene": "board",
+      "title": "YOUR MOVE PICKS\nTHEIR BOARD"
+    },
+    {
+      "scene": "online",
+      "title": "CHALLENGE\nA FRIEND ONLINE"
+    },
+    {
+      "scene": "computer",
+      "title": "BEAT THE\nCOMPUTER"
+    },
+    {
+      "scene": "tutorial",
+      "title": "LEARN IT\nBY PLAYING"
+    }
+  ],
+  "en-US": {
+    "appName": "Ultimate Tic Tac Toe 2 Player",
+    "subtitle": "Super 9-Board Online Strategy",
+    "keywords": "noughts,crosses,oxo,ttt,friends,multiplayer,offline,computer,cpu,two,nine,logic,brain,puzzle,tactics",
+    "description": "Tic tac toe, with a twist.\n\nEvery move matters in Ultimate Tic Tac Toe, also known as Super Tic Tac Toe. Play on nine small boards at once. The square you choose sends your opponent to their next board. Win three small boards in a row to claim the bigger game.\n\nPLAY YOUR WAY\n• Practice against three levels of computer opponent.\n• Challenge a friend online with Game Center turn-based matches and rematches.\n• Share your final board when the game ends.\n• Play together on one iPhone with pass-and-play.\n\nGET BETTER\n• Learn the rules with a short interactive tutorial.\n• Follow the winning lines and replay finished games.\n• Track wins, streaks and results by difficulty.\n• Earn Game Center achievements and compare online victories.\n\nMAKE IT YOURS\n• Choose light, dark or automatic appearance.\n• Turn sound effects and haptics on or off.\n• Play for free, with an optional one-time purchase to remove ads.\n\nOne board is never enough."
+  },
+  "en-GB": {
+    "appName": "Ultimate Noughts & Crosses",
+    "subtitle": "Super 9-Board Online Strategy",
+    "keywords": "tic,tac,toe,oxo,ttt,two,player,friends,multiplayer,offline,computer,cpu,logic,brain,puzzle,tactics",
+    "description": "Noughts and crosses, with a twist.\n\nEvery move matters in Ultimate Noughts & Crosses, also known as Ultimate Tic Tac Toe. Play on nine small boards at once. The square you choose sends your opponent to their next board. Win three small boards in a row to claim the bigger game.\n\nPLAY YOUR WAY\n• Practice against three levels of computer opponent.\n• Challenge a friend online with Game Center turn-based matches and rematches.\n• Share your final board when the game ends.\n• Play together on one iPhone with pass-and-play.\n\nGET BETTER\n• Learn the rules with a short interactive tutorial.\n• Follow the winning lines and replay finished games.\n• Track wins, streaks and results by difficulty.\n• Earn Game Center achievements and compare online victories.\n\nMAKE IT YOURS\n• Choose light, dark or automatic appearance.\n• Turn sound effects and haptics on or off.\n• Play for free, with an optional one-time purchase to remove ads.\n\nOne board is never enough."
+  }
+}

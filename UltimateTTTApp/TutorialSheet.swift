@@ -120,7 +120,7 @@ struct TutorialSheet: View {
                 }
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("ULTIMATE TIC/TAC/TOE")
+                Text("ULTIMATE TIC TAC TOE")
                     .font(.system(size: 11, weight: .bold, design: .rounded))
                     .tracking(1.6)
                     .foregroundStyle(GameStyle.text)

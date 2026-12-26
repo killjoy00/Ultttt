@@ -28,9 +28,30 @@ final class GameCenterManager: NSObject, ObservableObject {
 
     private enum OnlineEntry { case matches, inviteFriend }
 
-    var isOnline: Bool { currentMatch != nil }
+    #if DEBUG
+    /// App Store capture only: the shipping online screen with a legal sample
+    /// game. No Game Center match exists, so nothing can be sent.
+    private var isStagedForScreenshot = false
+
+    func stageOnlineScreenshot(game: UltimateGame) {
+        isStagedForScreenshot = true
+        self.game = game
+        localMark = .x
+        isMyTurn = true
+    }
+    #endif
+
+    var isOnline: Bool {
+        #if DEBUG
+        if isStagedForScreenshot { return true }
+        #endif
+        return currentMatch != nil
+    }
     var canPlay: Bool {
-        isOnline && isAuthenticated && isMyTurn && !isSubmitting && !isRefreshing && !isRematching && !needsRefresh
+        #if DEBUG
+        if isStagedForScreenshot { return true }
+        #endif
+        return isOnline && isAuthenticated && isMyTurn && !isSubmitting && !isRefreshing && !isRematching && !needsRefresh
             && game?.result == .ongoing && currentMatch?.status == .open
     }
 

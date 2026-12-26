@@ -123,7 +123,8 @@ final class GameSession: ObservableObject {
     #if DEBUG
     /// A legal game with X to move in the bottom-left board. That board decides
     /// the match for either side, and square 6 wins it for X. Never saved.
-    func prepareNearWin(mode: GameMode, difficulty: Difficulty) {
+    /// Fewer moves give an earlier, equally real position from the same game.
+    func prepareNearWin(mode: GameMode, difficulty: Difficulty, movesPlayed: Int = 44) {
         gameID = UUID()
         self.mode = mode
         self.difficulty = difficulty
@@ -137,10 +138,10 @@ final class GameSession: ObservableObject {
             (5, 2), (6, 0), (7, 7), (1, 1), (1, 8), (3, 7), (3, 0), (6, 7), (6, 4), (3, 4), (5, 6)
         ]
         var next = UltimateGame()
-        for (board, cell) in moves {
+        for (board, cell) in moves.prefix(movesPlayed) {
             precondition(next.play(Move(board: board, cell: cell)))
         }
-        precondition(next.legalBoards == [6] && next.currentPlayer == .x)
+        precondition(next.currentPlayer == .x && (movesPlayed < 44 || next.legalBoards == [6]))
         game = next
     }
     #endif
