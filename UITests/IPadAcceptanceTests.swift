@@ -160,7 +160,11 @@ final class IPadAcceptanceTests: XCTestCase {
         XCTAssertTrue(share.waitForExistence(timeout: 5))
         share.tap()
         XCTAssertTrue(app.otherElements["ActivityListView"].firstMatch.waitForExistence(timeout: 15))
+        // The popover opens empty and fills in, so wait for one of its actions.
+        let copy = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Copy'")).firstMatch
+        let filled = copy.waitForExistence(timeout: 20)
         capture(app, "share-popover")
+        XCTAssertTrue(filled, "The share popover stayed empty")
     }
 
     /// What VoiceOver depends on: every element found, described and reachable.
