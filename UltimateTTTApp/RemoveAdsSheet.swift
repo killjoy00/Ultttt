@@ -154,7 +154,7 @@ struct RemoveAdsSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .halfHeightOnPhone()
         .task {
             #if DEBUG
             if reviewPreviewPrice != nil { return }

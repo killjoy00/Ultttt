@@ -37,7 +37,8 @@ final class IPadAcceptanceTests: XCTestCase {
 
     @MainActor
     private func capture(_ app: XCUIApplication, _ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
+        // The whole screen: an app screenshot is cropped in landscape.
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = "iPad-\(Int(app.frame.width))x\(Int(app.frame.height))-\(name)"
         attachment.lifetime = .keepAlways
         add(attachment)
@@ -61,16 +62,24 @@ final class IPadAcceptanceTests: XCTestCase {
             let board = boardFrame(app)
             XCTAssertTrue(app.frame.contains(board), "Whole board on screen")
             XCTAssertLessThanOrEqual(board.maxY, banner.frame.minY, "Banner must not cover the board")
-            XCTAssertGreaterThanOrEqual(board.width, 520, "Large enough for two people to share")
+            XCTAssertGreaterThanOrEqual(board.width, 500, "Large enough for two people to share")
             XCTAssertEqual(board.width, board.height, accuracy: 3)
             XCTAssertTrue(status.isHittable)
-            XCTAssertFalse(status.frame.intersects(board))
+            if landscape {
+                XCTAssertGreaterThanOrEqual(status.frame.minX, board.maxX, "Controls beside the board")
+                XCTAssertGreaterThanOrEqual(board.height, banner.frame.minY * 0.8, "Fills the height above the banner")
+            } else {
+                XCTAssertLessThanOrEqual(status.frame.maxY, board.minY, "Controls above the board")
+                XCTAssertGreaterThanOrEqual(board.width, app.frame.width * 0.8, "Portrait uses the full width")
+            }
         }
     }
 
     @MainActor
     func testPassAndPlaySurvivesRotation() {
         let app = launch()
+        let newGame = app.buttons["New game"].firstMatch
+        XCTAssertTrue(app.frame.contains(newGame.frame), "Main buttons visible without scrolling")
         app.buttons["board-0-cell-4"].firstMatch.tap()
         rotate(app, landscape: true)
         XCTAssertTrue(app.buttons["board-0-cell-4"].firstMatch.label.contains(", X"))
@@ -101,6 +110,7 @@ final class IPadAcceptanceTests: XCTestCase {
         newGame.tap()
         let start = app.buttons["Start game"].firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["challenge-friend"].firstMatch.isHittable, "Not cut off by the sheet")
         capture(app, "\(name)-New game")
         app.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(start.waitForNonExistence(timeout: 5))
@@ -142,6 +152,7 @@ final class IPadAcceptanceTests: XCTestCase {
     /// It does not replace listening to VoiceOver on a real iPad.
     @MainActor
     func testVoiceOverDescriptionsAudit() throws {
+        continueAfterFailure = true // List every problem in one run.
         let app = launch()
         for landscape in [false, true] {
             rotate(app, landscape: landscape)

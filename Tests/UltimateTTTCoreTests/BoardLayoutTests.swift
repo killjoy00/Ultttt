@@ -15,7 +15,7 @@ final class BoardLayoutTests: XCTestCase {
             }
             XCTAssertGreaterThan(column, 650)
             XCTAssertLessThanOrEqual(column, width - 40)
-            XCTAssertLessThanOrEqual(column + 370, max(height, 520 + 370))
+            XCTAssertLessThanOrEqual(column + 436, height)
         }
     }
 

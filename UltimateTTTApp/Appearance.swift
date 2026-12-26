@@ -61,3 +61,12 @@ enum GameStyle {
 
     static func color(for mark: Mark) -> Color { mark == .x ? x : o }
 }
+
+extension View {
+    /// A half-height sheet on iPhone. On iPad half of the small floating sheet
+    /// would cut off its last buttons, so it opens at full height there.
+    @MainActor
+    func halfHeightOnPhone() -> some View {
+        presentationDetents(GameStyle.isPad ? [.large] : [.medium, .large])
+    }
+}

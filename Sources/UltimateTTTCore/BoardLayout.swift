@@ -15,8 +15,9 @@ public enum BoardLayout: Equatable, Sendable {
 
     static let phoneColumn = 520.0
     public static let margin = 20.0
-    /// Header, controls and turn panel above the board, plus a banner below.
-    static let heightAroundBoard = 370.0
+    /// Header, controls and turn panel above the board; Focus, scores and the
+    /// Undo and New game buttons below it. All visible without scrolling.
+    static let heightAroundBoard = 436.0
 
     public static func choose(width: Double, height: Double) -> BoardLayout {
         if width >= 700, width > height {

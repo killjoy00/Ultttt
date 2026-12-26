@@ -25,8 +25,7 @@ struct ContentView: View {
     @State private var showingReplay = false
     @State private var challengeAfterNewGameSheet = false
     @State private var interstitialAfterNewGameSheet = false
-    /// Size inside the safe area, and where the board ends when scrolled to the top.
-    @State private var contentSize = CGSize.zero
+    /// Where the board ends when scrolled to the top.
     @State private var boardBottom: CGFloat = 0
 
     private var online: Bool { gameCenter.isOnline }
@@ -85,8 +84,8 @@ struct ContentView: View {
     }
 
     @ViewBuilder
-    private var gameScreen: some View {
-        switch BoardLayout.choose(width: contentSize.width, height: contentSize.height) {
+    private func gameScreen(_ layout: BoardLayout) -> some View {
+        switch layout {
         case .column(let maxWidth):
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -179,23 +178,27 @@ struct ContentView: View {
     }
 
     var body: some View {
-        gameScreen
+        // Read directly, not through saved state: after a rotation a saved size
+        // could stay on the old orientation.
+        GeometryReader { window in
+            let layout = BoardLayout.choose(width: window.size.width, height: window.size.height)
+            gameScreen(layout)
+                .safeAreaInset(edge: .bottom) {
+                    if mayShowAds {
+                        banner(in: window.size, layout: layout)
+                            // On the ad itself: outside the background, the label would
+                            // cover everything down to the bottom of the screen.
+                            .accessibilityLabel("Advertisement")
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, BannerPolicy.verticalPadding / 2)
+                            .background(GameStyle.background)
+                    }
+                }
+        }
         .scrollIndicators(.hidden)
         .background(GameStyle.background.ignoresSafeArea())
         .foregroundStyle(GameStyle.text)
         .tint(GameStyle.x)
-        .safeAreaInset(edge: .bottom) {
-            if mayShowAds {
-                banner
-                    // On the ad itself: outside the background, the label would
-                    // cover everything down to the bottom of the screen.
-                    .accessibilityLabel("Advertisement")
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, BannerPolicy.verticalPadding / 2)
-                    .background(GameStyle.background)
-            }
-        }
-        .onGeometryChange(for: CGSize.self) { $0.size } action: { contentSize = $0 }
         .sheet(isPresented: $showingNewGame, onDismiss: {
             // Game Center can only appear once this sheet has gone.
             if challengeAfterNewGameSheet {
@@ -263,11 +266,10 @@ struct ContentView: View {
     }
 
     @ViewBuilder
-    private var banner: some View {
+    private func banner(in size: CGSize, layout: BoardLayout) -> some View {
         // Wait for real measurements so the first request has the right size.
-        if contentSize.width > 0, boardBottom > 0 {
-            let layout = BoardLayout.choose(width: contentSize.width, height: contentSize.height)
-            let adSize = AdBanner.size(width: contentSize.width, contentHeight: contentSize.height,
+        if size.width > 0, boardBottom > 0 {
+            let adSize = AdBanner.size(width: size.width, contentHeight: size.height,
                                        boardBottom: boardBottom, boardIsBesideControls: layout.isSideBySide)
             #if DEBUG
             if ads.usesTestStandIns {
@@ -324,6 +326,7 @@ struct ContentView: View {
                 .foregroundStyle(GameStyle.x)
                 .frame(width: 44, height: 44)
                 .background(GameStyle.surface, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 0) {
                 Text("ULTIMATE")
@@ -973,7 +976,7 @@ struct NewGameSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .halfHeightOnPhone()
     }
 }
 

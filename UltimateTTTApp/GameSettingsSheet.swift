@@ -90,6 +90,6 @@ struct GameSettingsSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .halfHeightOnPhone()
     }
 }
