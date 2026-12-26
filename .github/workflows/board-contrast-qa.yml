@@ -407,6 +407,10 @@ jobs:
           else:
               sys.exit("No available iPhone simulators running iOS 26.2")
           PY
+      - name: Boot the simulator and wait until it responds quickly
+        env:
+          UDID: ${{ steps.device.outputs.udid }}
+        run: python3 tools/settle_simulator.py "$UDID"
       - name: Exercise Remove Ads in the foreground with the local StoreKit catalog
         timeout-minutes: 15
         env:
