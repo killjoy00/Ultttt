@@ -143,10 +143,12 @@ struct ContentView: View {
         .safeAreaInset(edge: .bottom) {
             if mayShowAds {
                 banner
+                    // On the ad itself: outside the background, the label would
+                    // cover everything down to the bottom of the screen.
+                    .accessibilityLabel("Advertisement")
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, BannerPolicy.verticalPadding / 2)
                     .background(GameStyle.background)
-                    .accessibilityLabel("Advertisement")
             }
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { contentSize = $0 }
