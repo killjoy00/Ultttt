@@ -75,15 +75,17 @@ final class IPadAcceptanceTests: XCTestCase {
         }
     }
 
-    /// A tap can return before the move is drawn, so give it a moment. A tap
-    /// that was really lost still fails, with a picture.
+    /// A tap can return before the move is drawn, so give it a moment. A lost
+    /// tap fails with a picture, and says whether tapping again works.
     @MainActor
-    private func assertMark(_ mark: String, on cell: String, in app: XCUIApplication) {
+    private func play(_ mark: String, on cell: String, in app: XCUIApplication) {
         let square = app.buttons.matching(identifier: cell)
             .matching(NSPredicate(format: "label CONTAINS %@", ", " + mark)).firstMatch
-        let played = square.waitForExistence(timeout: 5)
-        if !played { capture(app, "missing-\(mark)-\(cell)") }
-        XCTAssertTrue(played, "\(mark) never appeared on \(cell)")
+        app.buttons[cell].firstMatch.tap()
+        guard !square.waitForExistence(timeout: 5) else { return }
+        capture(app, "missing-\(mark)-\(cell)")
+        app.buttons[cell].firstMatch.tap()
+        XCTFail("\(mark) never appeared on \(cell). A second tap worked: \(square.waitForExistence(timeout: 5))")
     }
 
     @MainActor
@@ -91,14 +93,16 @@ final class IPadAcceptanceTests: XCTestCase {
         let app = launch()
         let newGame = app.buttons["New game"].firstMatch
         XCTAssertTrue(app.frame.contains(newGame.frame), "Main buttons visible without scrolling")
-        app.buttons["board-0-cell-4"].firstMatch.tap()
-        rotate(app, landscape: true)
-        assertMark("X", on: "board-0-cell-4", in: app)
-        app.buttons["board-4-cell-0"].firstMatch.tap()
-        assertMark("O", on: "board-4-cell-0", in: app)
-        rotate(app, landscape: false)
-        assertMark("X", on: "board-0-cell-4", in: app)
-        assertMark("O", on: "board-4-cell-0", in: app)
+        // A tap was once lost after rotating, so play in both orientations, repeatedly.
+        let moves = [("X", "board-0-cell-4"), ("O", "board-4-cell-0"), ("X", "board-0-cell-0"),
+                     ("O", "board-0-cell-1"), ("X", "board-1-cell-4"), ("O", "board-4-cell-1")]
+        for (index, move) in moves.enumerated() {
+            play(move.0, on: move.1, in: app)
+            rotate(app, landscape: index.isMultiple(of: 2))
+        }
+        for (mark, cell) in moves {
+            XCTAssertTrue(app.buttons[cell].firstMatch.label.contains(", " + mark), "\(cell) kept its move")
+        }
     }
 
     @MainActor
