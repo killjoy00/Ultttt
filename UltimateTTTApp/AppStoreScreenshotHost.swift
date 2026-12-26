@@ -69,8 +69,8 @@ struct AppStoreScreenshotHost: View {
                 ShareCardPreview(game: session.game)
             case "iap":
                 // DEBUG-only, disabled visual pricing preview. The sheet itself
-                // is the real shipping SwiftUI view, with the verified US price.
-                RemoveAdsSheet(purchases: purchases, ads: ads, reviewPreviewPrice: "$1.99")
+                // is the real shipping SwiftUI view, with the US price from version 1.1.
+                RemoveAdsSheet(purchases: purchases, ads: ads, reviewPreviewPrice: "$2.99")
             default:
                 ContentView(
                     session: session, gameCenter: gameCenter,

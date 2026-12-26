@@ -34,8 +34,8 @@ The user created the App Store Connect app as Ultimate Tic/Tac/Toe because the o
 - Reference name: Remove Ads
 - Product ID: com.killjoy00.ultttt.remove_ads
 - Display name: Remove Ads
-- English description: Remove banner ads forever with a one-time purchase.
-- Price: US $1.99 one time, verified in App Store Connect; no subscription.
+- English description: Remove all ads forever with a one-time purchase.
+- Price: US $1.99 one time until version 1.1 is released, then US $2.99. No subscription.
 - Do not create a subscription or consumable for this purchase.
 
 ## Classic Game Center leaderboard

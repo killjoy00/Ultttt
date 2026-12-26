@@ -32,7 +32,7 @@ targets:
     info:
       path: UltimateTTTApp/Info.plist
       properties:
-        CFBundleDisplayName: Ultimate Tic/Tac/Toe
+        CFBundleDisplayName: Ultimate Tic Tac Toe
         UILaunchScreen: {}
         GADApplicationIdentifier: ca-app-pub-1217971050094766~9485110257
         SKAdNetworkItems:
