@@ -83,48 +83,28 @@ struct ContentView: View {
         requestReview()
     }
 
-    @ViewBuilder
+    /// One scroll view and one board in both arrangements. Building a separate
+    /// landscape screen, with its board outside the scroll view, sometimes lost
+    /// a tap after rotating: the square lit up but the move was not played.
     private func gameScreen(_ layout: BoardLayout) -> some View {
-        switch layout {
-        case .column(let maxWidth):
+        // Measured inside the banner, so the board shrinks rather than hides.
+        GeometryReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    header
-                    modeControls
-                    turnPanel
-                    board
-                    moveFocus
-                    belowBoard
-                }
-                .frame(maxWidth: maxWidth)
-                .padding(.horizontal, 16)
-                .padding(.top, 18)
-                .padding(.bottom, 28)
-                .frame(maxWidth: .infinity)
-                .coordinateSpace(.named(Self.boardColumn))
-            }
-        case .sideBySide(let panelWidth):
-            // Measured inside the banner, so the board shrinks rather than hides.
-            GeometryReader { proxy in
-                let side = BoardLayout.boardSide(width: proxy.size.width, height: proxy.size.height,
-                                                 panelWidth: panelWidth)
-                HStack(spacing: BoardLayout.margin) {
-                    board.frame(width: side, height: side)
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 14) {
-                            header
-                            modeControls
-                            turnPanel
-                            moveFocus
-                            belowBoard
-                        }
-                        .padding(.vertical, BoardLayout.margin)
+                GameScreenLayout(arrangement: layout, viewport: proxy.size) {
+                    VStack(alignment: .leading, spacing: GameScreenLayout.spacing) {
+                        header
+                        modeControls
+                        turnPanel
                     }
-                    .frame(width: panelWidth)
+                    board
+                    VStack(alignment: .leading, spacing: GameScreenLayout.spacing) {
+                        moveFocus
+                        belowBoard
+                    }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .coordinateSpace(.named(Self.boardColumn))
             }
+            .scrollBounceBehavior(layout.isSideBySide ? .basedOnSize : .automatic)
         }
     }
 
@@ -1053,3 +1033,49 @@ private struct RulesSheet: View {
     .preferredColorScheme(.dark)
 }
 #endif
+
+/// Places three views: the controls above the board, the board, and the
+/// controls below it. Rotating only moves them.
+private struct GameScreenLayout: Layout {
+    static let spacing: CGFloat = 14
+    let arrangement: BoardLayout
+    let viewport: CGSize
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? viewport.width
+        return CGSize(width: width, height: arrange(subviews, width: width).height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, frame) in zip(subviews, arrange(subviews, width: bounds.width).frames) {
+            view.place(at: CGPoint(x: bounds.minX + frame.midX, y: bounds.minY + frame.midY),
+                       anchor: .center, proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    private func arrange(_ views: Subviews, width: CGFloat) -> (frames: [CGRect], height: CGFloat) {
+        func height(_ view: Int, _ width: CGFloat) -> CGFloat {
+            views[view].sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+        }
+        switch arrangement {
+        case .column(let maxWidth):
+            let column = max(0, min(CGFloat(maxWidth), width - 32))
+            var y: CGFloat = 18
+            let frames = views.indices.map { view in
+                let frame = CGRect(x: (width - column) / 2, y: y, width: column, height: height(view, column))
+                y = frame.maxY + Self.spacing
+                return frame
+            }
+            return (frames, y - Self.spacing + 28)
+        case .sideBySide(let panelWidth):
+            let margin = CGFloat(BoardLayout.margin), panel = CGFloat(panelWidth)
+            let side = CGFloat(BoardLayout.boardSide(width: viewport.width, height: viewport.height,
+                                                     panelWidth: panelWidth))
+            let left = (width - side - margin - panel) / 2
+            let board = CGRect(x: left, y: (viewport.height - side) / 2, width: side, height: side)
+            let above = CGRect(x: board.maxX + margin, y: margin, width: panel, height: height(0, panel))
+            let below = CGRect(x: above.minX, y: above.maxY + Self.spacing, width: panel, height: height(2, panel))
+            return ([above, board, below], max(viewport.height, below.maxY + margin))
+        }
+    }
+}

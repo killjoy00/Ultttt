@@ -168,10 +168,9 @@ struct AdBanner: UIViewRepresentable {
 @MainActor
 final class InterstitialLoader: NSObject, FullScreenContentDelegate {
     #if DEBUG
-    static let unitID: String? = "ca-app-pub-3940256099942544/4411468910" // Google's sample unit.
+    private static let unitID = "ca-app-pub-3940256099942544/4411468910" // Google's sample unit.
     #else
-    /// Off in Release until the owner creates the production ad unit.
-    static let unitID: String? = nil
+    private static let unitID = "ca-app-pub-1217971050094766/3075643796"
     #endif
 
     /// Google expires a loaded ad after an hour.
@@ -183,12 +182,12 @@ final class InterstitialLoader: NSObject, FullScreenContentDelegate {
     private var generation = 0
 
     func load() async {
-        guard let unitID = Self.unitID, !isLoading, !isReady else { return }
+        guard !isLoading, !isReady else { return }
         isLoading = true
         defer { isLoading = false }
         let request = generation
         do {
-            let loaded = try await InterstitialAd.load(with: unitID, request: Request())
+            let loaded = try await InterstitialAd.load(with: Self.unitID, request: Request())
             // Ads may have been removed or consent changed while loading.
             guard request == generation else { return }
             loaded.fullScreenContentDelegate = self

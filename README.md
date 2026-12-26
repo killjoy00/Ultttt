@@ -9,7 +9,7 @@ Native SwiftUI Ultimate Tic/Tac/Toe, targeting iOS 17+ (initial release version 
 - Game Center asynchronous turn-based multiplayer, invitations, automatch, saved games and **one-tap rematches**
 - Game Center turn notifications and an in-app count of matches awaiting your move
 - Five Game Center achievements: First Win, Five Wins, Ten Wins, First Online Win, Twenty-Five Online Wins
-- Google AdMob anchored adaptive banner that always leaves the whole board visible, and a skippable full-screen ad between games (off in Release until its production ad unit exists). A one-time StoreKit 2 non-consumable removes both.
+- Google AdMob anchored adaptive banner that always leaves the whole board visible, and a skippable full-screen ad between games. A one-time StoreKit 2 non-consumable removes both.
 - Complete forced-board rules, local undo, saved local games and match scores
 - Optional first-launch tutorial with animated welcome, guided real-engine moves, forced-board and free-turn practice, winning-row demo, skip/replay, and saved onboarding choice; won-board winning-line overlays
 - Optional Focus inspector with larger preview-only cells and explicit Play selected; normal board stays one-tap. The destination is derived from the actual legal move.
