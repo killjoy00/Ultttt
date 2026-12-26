@@ -118,6 +118,7 @@ struct TutorialSheet: View {
                     RoundedRectangle(cornerRadius: 15, style: .continuous)
                         .strokeBorder(GameStyle.outline)
                 }
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("ULTIMATE TIC TAC TOE")

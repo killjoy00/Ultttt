@@ -1,0 +1,173 @@
+import XCTest
+
+/// iPad only. Run by the iPad job in board-contrast-qa.yml; iPhones have their
+/// own suite and stay portrait.
+final class IPadAcceptanceTests: XCTestCase {
+    @MainActor
+    override func setUp() async throws {
+        continueAfterFailure = false
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "iPad layout suite")
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    @MainActor
+    override func tearDown() async throws {
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    @MainActor
+    private func launch(_ arguments: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UltimateGameplayQA"] + arguments
+        app.launch()
+        XCTAssertTrue(app.buttons["board-0-cell-0"].firstMatch.waitForExistence(timeout: 15))
+        return app
+    }
+
+    @MainActor
+    private func rotate(_ app: XCUIApplication, landscape: Bool) {
+        XCUIDevice.shared.orientation = landscape ? .landscapeLeft : .portrait
+        let settled = NSPredicate { _, _ in
+            MainActor.assumeIsolated { (app.frame.width > app.frame.height) == landscape }
+        }
+        wait(for: [expectation(for: settled, evaluatedWith: nil)], timeout: 10)
+        _ = app.buttons["board-0-cell-0"].firstMatch.waitForExistence(timeout: 5)
+        Thread.sleep(forTimeInterval: 1)
+    }
+
+    @MainActor
+    private func capture(_ app: XCUIApplication, _ name: String) {
+        // The whole screen: an app screenshot is cropped in landscape.
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = "iPad-\(Int(app.frame.width))x\(Int(app.frame.height))-\(name)"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @MainActor
+    private func boardFrame(_ app: XCUIApplication) -> CGRect {
+        app.buttons["board-0-cell-0"].firstMatch.frame
+            .union(app.buttons["board-8-cell-8"].firstMatch.frame)
+    }
+
+    @MainActor
+    func testLargeWholeBoardWithBannerInBothOrientations() {
+        let app = launch(["-UltimateQAAds"])
+        let banner = app.descendants(matching: .any)["qa-banner"].firstMatch
+        let status = app.descendants(matching: .any)["turn-status"].firstMatch
+        for landscape in [false, true, false] {
+            rotate(app, landscape: landscape)
+            XCTAssertTrue(banner.waitForExistence(timeout: 5))
+            capture(app, "board")
+            let board = boardFrame(app)
+            XCTAssertTrue(app.frame.contains(board), "Whole board on screen")
+            XCTAssertLessThanOrEqual(board.maxY, banner.frame.minY, "Banner must not cover the board")
+            XCTAssertGreaterThanOrEqual(board.width, 500, "Large enough for two people to share")
+            XCTAssertEqual(board.width, board.height, accuracy: 3)
+            XCTAssertTrue(status.isHittable)
+            if landscape {
+                XCTAssertGreaterThanOrEqual(status.frame.minX, board.maxX, "Controls beside the board")
+                XCTAssertGreaterThanOrEqual(board.height, banner.frame.minY * 0.8, "Fills the height above the banner")
+            } else {
+                XCTAssertLessThanOrEqual(status.frame.maxY, board.minY, "Controls above the board")
+                XCTAssertGreaterThanOrEqual(board.width, app.frame.width * 0.8, "Portrait uses the full width")
+            }
+        }
+    }
+
+    /// A tap can return before the move is drawn, so give it a moment. A tap
+    /// that was really lost still fails, with a picture.
+    @MainActor
+    private func assertMark(_ mark: String, on cell: String, in app: XCUIApplication) {
+        let square = app.buttons.matching(identifier: cell)
+            .matching(NSPredicate(format: "label CONTAINS %@", ", " + mark)).firstMatch
+        let played = square.waitForExistence(timeout: 5)
+        if !played { capture(app, "missing-\(mark)-\(cell)") }
+        XCTAssertTrue(played, "\(mark) never appeared on \(cell)")
+    }
+
+    @MainActor
+    func testPassAndPlaySurvivesRotation() {
+        let app = launch()
+        let newGame = app.buttons["New game"].firstMatch
+        XCTAssertTrue(app.frame.contains(newGame.frame), "Main buttons visible without scrolling")
+        app.buttons["board-0-cell-4"].firstMatch.tap()
+        rotate(app, landscape: true)
+        assertMark("X", on: "board-0-cell-4", in: app)
+        app.buttons["board-4-cell-0"].firstMatch.tap()
+        assertMark("O", on: "board-4-cell-0", in: app)
+        rotate(app, landscape: false)
+        assertMark("X", on: "board-0-cell-4", in: app)
+        assertMark("O", on: "board-4-cell-0", in: app)
+    }
+
+    @MainActor
+    private func openAndCloseEverySheet(_ app: XCUIApplication, name: String) {
+        for item in ["Interactive tutorial", "Quick rules", "Statistics", "Remove Ads", "Settings"] {
+            app.buttons["More options"].firstMatch.tap()
+            let entry = app.buttons[item].firstMatch
+            XCTAssertTrue(entry.waitForExistence(timeout: 5), item)
+            entry.tap()
+            let close = item == "Interactive tutorial"
+                ? app.buttons["tutorial-skip"].firstMatch : app.buttons["Done"].firstMatch
+            XCTAssertTrue(close.waitForExistence(timeout: 5), item)
+            XCTAssertTrue(close.isHittable, item)
+            capture(app, "\(name)-\(item)")
+            close.tap()
+            XCTAssertTrue(close.waitForNonExistence(timeout: 5), item)
+        }
+        let newGame = app.buttons["New game"].firstMatch
+        for _ in 0..<6 where !newGame.isHittable { app.swipeUp() }
+        newGame.tap()
+        let start = app.buttons["Start game"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["challenge-friend"].firstMatch.isHittable, "Not cut off by the sheet")
+        capture(app, "\(name)-New game")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(start.waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testEverySheetInPortraitLight() {
+        openAndCloseEverySheet(launch(), name: "light")
+    }
+
+    @MainActor
+    func testEverySheetInLandscapeDarkWithLargeText() {
+        let app = launch(["-UltimateQADark", "-UltimateQALargeText"])
+        rotate(app, landscape: true)
+        capture(app, "dark-large-text-board")
+        openAndCloseEverySheet(app, name: "dark-large-text")
+    }
+
+    @MainActor
+    func testFinishedGameShareAndReplay() {
+        let app = launch(["-UltimateQANearWinEasy"])
+        rotate(app, landscape: true)
+        app.buttons["board-6-cell-6"].firstMatch.tap()
+        let share = app.buttons["share-result"].firstMatch
+        XCTAssertTrue(share.waitForExistence(timeout: 5))
+        for _ in 0..<6 where !share.isHittable { app.swipeUp() }
+        capture(app, "finished")
+        app.buttons["watch-replay"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Game replay"].waitForExistence(timeout: 5))
+        capture(app, "replay")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(share.waitForExistence(timeout: 5))
+        share.tap()
+        XCTAssertTrue(app.otherElements["ActivityListView"].firstMatch.waitForExistence(timeout: 15))
+        capture(app, "share-popover")
+    }
+
+    /// What VoiceOver depends on: every element found, described and reachable.
+    /// It does not replace listening to VoiceOver on a real iPad.
+    @MainActor
+    func testVoiceOverDescriptionsAudit() throws {
+        continueAfterFailure = true // List every problem in one run.
+        let app = launch()
+        for landscape in [false, true] {
+            rotate(app, landscape: landscape)
+            try app.performAccessibilityAudit(for: [.sufficientElementDescription, .trait])
+        }
+    }
+}

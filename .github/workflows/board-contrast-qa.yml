@@ -265,6 +265,104 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+  ipad:
+    name: iPad layout and sheet acceptance (${{ matrix.device }}, iOS ${{ matrix.ios }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: smallest
+            ios: 26
+            runner: macos-26
+            names: "iPad mini (A17 Pro),iPad mini (6th generation),iPad (A16),iPad (10th generation)"
+          - device: largest
+            ios: 26
+            runner: macos-26
+            names: "iPad Pro 13-inch (M5),iPad Pro 13-inch (M4),iPad Air 13-inch (M3),iPad Air 13-inch (M2)"
+          - device: largest
+            ios: 27
+            runner: xcode-27
+            names: "iPad Pro 13-inch (M5),iPad Pro 13-inch (M4),iPad Air 13-inch (M3),iPad Air 13-inch (M2)"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use Xcode 27.2 for iOS 27.2
+        if: matrix.ios == 27
+        run: |
+          set -euo pipefail
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_27.2*.app | head -1)"
+          sudo killall -9 com.apple.CoreSimulator.CoreSimulatorService || true
+      - name: Install XcodeGen
+        run: brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+      - name: Generate and build the app and tests
+        run: |
+          set -euo pipefail
+          swift tools/generate-app-icon.swift
+          xcodegen generate
+          xcodebuild build-for-testing \
+            -project UltimateTTT.xcodeproj \
+            -scheme UltimateTTT \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/ultttt-ipad-qa" \
+            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/ipad-build.log" 2>&1 || {
+              tail -100 "$RUNNER_TEMP/ipad-build.log"
+              exit 1
+            }
+      - name: Select iPad simulator
+        id: device
+        env:
+          NAMES: ${{ matrix.names }}
+          RUNTIME: ${{ matrix.ios == 27 && 'iOS-27-2' || 'iOS-26' }}
+        run: |
+          set -euo pipefail
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/available-devices.json"
+          python3 - "$RUNNER_TEMP/available-devices.json" >> "$GITHUB_OUTPUT" <<'PY'
+          import json,os,sys
+          entries=json.load(open(sys.argv[1]))["devices"]
+          pads=[d for runtime,group in entries.items() if os.environ["RUNTIME"] in runtime for d in group
+                if d.get("isAvailable",True) and d["name"].startswith("iPad")]
+          for name in os.environ["NAMES"].split(","):
+              found=next((d for d in pads if d["name"]==name),None)
+              if found:
+                  print("udid="+found["udid"])
+                  print("Using",name,file=sys.stderr)
+                  sys.exit(0)
+          sys.exit("No matching iPad simulator; available: "+", ".join(sorted({d["name"] for d in pads})))
+          PY
+      - name: Boot the simulator and wait until it responds quickly
+        env:
+          UDID: ${{ steps.device.outputs.udid }}
+        run: python3 tools/settle_simulator.py "$UDID"
+      - name: Test layout, rotation, sheets and accessibility
+        timeout-minutes: 28
+        env:
+          UDID: ${{ steps.device.outputs.udid }}
+          DERIVED_DATA: ${{ runner.temp }}/ultttt-ipad-qa
+        run: python3 tools/run_ui_tests.py IPadQA 1500 IPadAcceptanceTests
+      - name: Export the screenshots the tests attached
+        if: always()
+        run: |
+          test -d "$RUNNER_TEMP/IPadQA.xcresult" || exit 0
+          xcrun xcresulttool export attachments \
+            --path "$RUNNER_TEMP/IPadQA.xcresult" --output-path "$RUNNER_TEMP/ipad-screens"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Ultttt-iPad-screens-${{ matrix.device }}-ios${{ matrix.ios }}
+          path: ${{ runner.temp }}/ipad-screens
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Keep iPad results and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ultttt-iPad-results-${{ matrix.device }}-ios${{ matrix.ios }}
+          path: ${{ runner.temp }}/IPadQA.xcresult
+          if-no-files-found: ignore
+          retention-days: 30
+
   purchases:
     # Run purchase verification independently. StoreKit Test on the 26.5 CLI
     # runner cannot save the local configuration (FB22237318); use 26.2.
@@ -309,6 +407,10 @@ jobs:
           else:
               sys.exit("No available iPhone simulators running iOS 26.2")
           PY
+      - name: Boot the simulator and wait until it responds quickly
+        env:
+          UDID: ${{ steps.device.outputs.udid }}
+        run: python3 tools/settle_simulator.py "$UDID"
       - name: Exercise Remove Ads in the foreground with the local StoreKit catalog
         timeout-minutes: 15
         env:

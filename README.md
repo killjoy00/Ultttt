@@ -1,10 +1,11 @@
-# Ultimate Tic/Tac/Toe for iPhone
+# Ultimate Tic/Tac/Toe for iPhone and iPad
 
 Native SwiftUI Ultimate Tic/Tac/Toe, targeting iOS 17+ (initial release version 1.0). Light, dark, and Follow iPhone appearance options are available in the game's More → Appearance menu; the setting is saved on-device.
 
 ## Play
 
 - Offline pass-and-play or computer (Easy, Medium, Hard)
+- iPad in portrait, landscape and resized windows, with a large board for two people sharing one device; iPhone stays portrait
 - Game Center asynchronous turn-based multiplayer, invitations, automatch, saved games and **one-tap rematches**
 - Game Center turn notifications and an in-app count of matches awaiting your move
 - Five Game Center achievements: First Win, Five Wins, Ten Wins, First Online Win, Twenty-Five Online Wins

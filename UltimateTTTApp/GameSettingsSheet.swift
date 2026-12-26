@@ -11,7 +11,7 @@ struct GameSettingsSheet: View {
             Form {
                 Section {
                     Picker("Appearance", selection: $appearance) {
-                        Text("Follow iPhone").tag(AppearancePreference.system.rawValue)
+                        Text("Follow \(GameStyle.deviceName)").tag(AppearancePreference.system.rawValue)
                         Text("Light").tag(AppearancePreference.light.rawValue)
                         Text("Dark").tag(AppearancePreference.dark.rawValue)
                     }
@@ -19,16 +19,21 @@ struct GameSettingsSheet: View {
                 } header: {
                     Text("Display")
                 } footer: {
-                    Text("Follow iPhone changes automatically with your device's appearance.")
+                    Text("Follow \(GameStyle.deviceName) changes automatically with your device's appearance.")
                 }
 
                 Section {
                     Toggle("Sound effects", isOn: $soundEnabled)
-                    Toggle("Haptic feedback", isOn: $hapticsEnabled)
+                    // iPads have no vibration hardware for these.
+                    if !GameStyle.isPad {
+                        Toggle("Haptic feedback", isOn: $hapticsEnabled)
+                    }
                 } header: {
                     Text("Sound & feel")
                 } footer: {
-                    Text("Short game sounds respect your iPhone's silent mode. Haptics use the device's built-in vibration.")
+                    Text(GameStyle.isPad
+                         ? "Short game sounds respect your iPad's silent mode."
+                         : "Short game sounds respect your iPhone's silent mode. Haptics use the device's built-in vibration.")
                 }
 
                 Section {
@@ -37,7 +42,7 @@ struct GameSettingsSheet: View {
                 } header: {
                     Text("Online turns")
                 } footer: {
-                    Text("To change delivery, open iPhone Settings → Notifications and check Game Center. Notification delivery depends on your Apple Account and device settings.")
+                    Text("To change delivery, open \(GameStyle.deviceName) Settings → Notifications and check Game Center. Notification delivery depends on your Apple Account and device settings.")
                 }
 
                 Section {
@@ -85,6 +90,6 @@ struct GameSettingsSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .halfHeightOnPhone()
     }
 }

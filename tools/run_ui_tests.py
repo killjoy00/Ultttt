@@ -14,6 +14,9 @@ import time
 
 APP = "/UltimateTTT.app/UltimateTTT"
 LIMIT_MB = 1500
+# Apple's background photo analysis. It took two of the three cores for minutes
+# at a time, and every UI query timed out until it was done.
+BACKGROUND = {"mediaanalysisd"}
 
 
 def processes():
@@ -35,7 +38,7 @@ def main(name, seconds, *tests):
                "-test-timeouts-enabled", "YES", "-default-test-execution-time-allowance", "240",
                "-maximum-test-execution-time-allowance", "240",
                *("-only-testing:UltimateTTTUITests/" + t for t in tests), "CODE_SIGNING_ALLOWED=NO"]
-    start, last_report, problem = time.time(), 0, None
+    start, last_report, problem, paused = time.time(), 0, None, set()
     run = subprocess.Popen(command, start_new_session=True)
     while run.poll() is None:
         time.sleep(2)
@@ -43,6 +46,14 @@ def main(name, seconds, *tests):
             table = processes()
         except subprocess.TimeoutExpired:
             continue
+        for _, pid, process, cpu in table:
+            if os.path.basename(process) in BACKGROUND and pid not in paused:
+                try:
+                    os.kill(pid, signal.SIGSTOP)
+                    print(f"Paused {process} ({cpu:.0f}% CPU)", flush=True)
+                except (ProcessLookupError, PermissionError) as error:
+                    print(f"Could not pause {process}: {error}", flush=True)
+                paused.add(pid)
         app = next((p for p in table if p[2].endswith(APP)), None)
         if app and app[0] > LIMIT_MB:
             problem = f"The app reached {app[0]} MB"

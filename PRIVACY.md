@@ -10,7 +10,7 @@ The public website is the canonical source. The summary below is retained in thi
 
 
 
-Ultimate Tic/Tac/Toe is an iPhone game. This policy describes information handled by the app and the third-party services it uses.
+Ultimate Tic/Tac/Toe is a game for iPhone and iPad. This policy describes information handled by the app and the third-party services it uses.
 
 ## Game progress
 

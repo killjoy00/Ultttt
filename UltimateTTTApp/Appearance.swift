@@ -55,5 +55,18 @@ enum GameStyle {
     // Accent buttons use white type in light mode and navy type in dark mode.
     static let onAccent = adaptive(light: 0xFFFFFF, dark: 0x0B121D)
 
+    @MainActor static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+    @MainActor static var deviceName: String { isPad ? "iPad" : "iPhone" }
+    @MainActor static var deviceSymbol: String { isPad ? "ipad" : "iphone" }
+
     static func color(for mark: Mark) -> Color { mark == .x ? x : o }
+}
+
+extension View {
+    /// A half-height sheet on iPhone. On iPad half of the small floating sheet
+    /// would cut off its last buttons, so it opens at full height there.
+    @MainActor
+    func halfHeightOnPhone() -> some View {
+        presentationDetents(GameStyle.isPad ? [.large] : [.medium, .large])
+    }
 }
