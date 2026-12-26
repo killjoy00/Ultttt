@@ -1,3 +1,4 @@
+import GoogleMobileAds
 import StoreKit
 import SwiftUI
 import UIKit
@@ -23,6 +24,10 @@ struct ContentView: View {
     @State private var showingSettings = false
     @State private var showingReplay = false
     @State private var challengeAfterNewGameSheet = false
+    @State private var interstitialAfterNewGameSheet = false
+    /// Size inside the safe area, and where the board ends when scrolled to the top.
+    @State private var contentSize = CGSize.zero
+    @State private var boardBottom: CGFloat = 0
 
     private var online: Bool { gameCenter.isOnline }
     private var displayedGame: UltimateGame { gameCenter.game ?? session.game }
@@ -41,6 +46,8 @@ struct ContentView: View {
     }
 
     /// Covers our own sheets, the share sheet and Game Center alike.
+    private static let boardColumn = "board-column"
+
     private var isPresentingSheet: Bool {
         UIApplication.shared.connectedScenes
             .compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController?.presentedViewController }
@@ -90,6 +97,9 @@ struct ContentView: View {
                     playMove(board: board, cell: cell, snapshot: snapshot, context: context)
                 }
                 .padding(.vertical, 2)
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.frame(in: .named(Self.boardColumn)).maxY
+                } action: { boardBottom = $0 }
                 MoveFocusView(game: snapshot, canInteract: canPlay) { board, cell in
                     playMove(board: board, cell: cell, snapshot: snapshot, context: context)
                 }
@@ -124,29 +134,35 @@ struct ContentView: View {
             .padding(.top, 18)
             .padding(.bottom, 28)
             .frame(maxWidth: .infinity)
+            .coordinateSpace(.named(Self.boardColumn))
         }
         .scrollIndicators(.hidden)
         .background(GameStyle.background.ignoresSafeArea())
         .foregroundStyle(GameStyle.text)
         .tint(GameStyle.x)
         .safeAreaInset(edge: .bottom) {
-            if ads.canShowAds && (!AppFeatureFlags.removeAdsAvailable || purchases.mayRequestAds) {
-                AdBanner()
-                    .frame(width: 320, height: 50)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
-                    .background(GameStyle.background)
+            if mayShowAds {
+                banner
+                    // On the ad itself: outside the background, the label would
+                    // cover everything down to the bottom of the screen.
                     .accessibilityLabel("Advertisement")
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, BannerPolicy.verticalPadding / 2)
+                    .background(GameStyle.background)
             }
         }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { contentSize = $0 }
         .sheet(isPresented: $showingNewGame, onDismiss: {
             // Game Center can only appear once this sheet has gone.
-            guard challengeAfterNewGameSheet else { return }
-            challengeAfterNewGameSheet = false
-            gameCenter.challengeFriend()
+            if challengeAfterNewGameSheet {
+                challengeAfterNewGameSheet = false
+                gameCenter.challengeFriend()
+            } else {
+                showInterstitialIfDue()
+            }
         }) {
             NewGameSheet(mode: session.mode, difficulty: session.difficulty, onStart: { mode, difficulty in
-                session.startNewGame(mode: mode, difficulty: difficulty)
+                startNewGame(mode: mode, difficulty: difficulty)
             }, onChallengeFriend: { challengeAfterNewGameSheet = true })
         }
         .sheet(isPresented: $showingRules) {
@@ -185,6 +201,13 @@ struct ContentView: View {
             session.resumeComputerTurn()
             gameCenter.refreshTurnCounts()
         }
+        .onChange(of: displayedGame.result.isFinished) { _, finished in
+            // Fetch during the pause after a result, only if one could be due.
+            guard finished, !online, engagement.mayShowInterstitial(
+                previousGameFinished: true, history: statistics.history
+            ) else { return }
+            ads.prepareInterstitial()
+        }
         .task(id: reviewContext) { await requestReviewIfStillOnWin() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -193,6 +216,60 @@ struct ContentView: View {
                 session.resumeComputerTurn()
             }
         }
+    }
+
+    @ViewBuilder
+    private var banner: some View {
+        // Wait for real measurements so the first request has the right size.
+        if contentSize.width > 0, boardBottom > 0 {
+            let adSize = AdBanner.size(width: contentSize.width, contentHeight: contentSize.height,
+                                       boardBottom: boardBottom)
+            #if DEBUG
+            if ads.usesTestStandIns {
+                Text("Test ad")
+                    .frame(width: adSize.size.width, height: adSize.size.height)
+                    .background(GameStyle.surface)
+                    .accessibilityElement()
+                    .accessibilityIdentifier("qa-banner")
+            } else {
+                sizedBanner(adSize)
+            }
+            #else
+            sizedBanner(adSize)
+            #endif
+        }
+    }
+
+    /// A new width or height needs a new request, so the size is the identity.
+    private func sizedBanner(_ adSize: AdSize) -> some View {
+        AdBanner(adSize: adSize)
+            .frame(width: adSize.size.width, height: adSize.size.height)
+            .id("\(adSize.size.width)x\(adSize.size.height)")
+    }
+
+    private func startNewGame(mode: GameMode, difficulty: Difficulty) {
+        interstitialAfterNewGameSheet = engagement.mayShowInterstitial(
+            previousGameFinished: session.game.result.isFinished, history: statistics.history
+        )
+        engagement.startedNewGame()
+        session.startNewGame(mode: mode, difficulty: difficulty)
+    }
+
+    /// The new game is already on the board, untouched. If no ad is ready, or
+    /// the player has already moved, nothing happens and nothing is spent.
+    private func showInterstitialIfDue() {
+        guard interstitialAfterNewGameSheet else { return }
+        interstitialAfterNewGameSheet = false
+        guard !online, session.game.moves.isEmpty, mayShowAds, !isPresentingSheet,
+              ads.presentInterstitial() else { return }
+        engagement.recordInterstitial(history: statistics.history)
+    }
+
+    private var mayShowAds: Bool {
+        #if DEBUG
+        if ads.usesTestStandIns { return true }
+        #endif
+        return ads.canShowAds && (!AppFeatureFlags.removeAdsAvailable || purchases.mayRequestAds)
     }
 
     private var header: some View {

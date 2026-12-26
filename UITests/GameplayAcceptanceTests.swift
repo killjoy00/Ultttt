@@ -130,6 +130,68 @@ final class GameplayAcceptanceTests: XCTestCase {
         capture(again, "New-game-challenge")
     }
 
+    private func startNewGame(_ app: XCUIApplication) {
+        let newGame = app.buttons["New game"].firstMatch
+        reveal(newGame, in: app)
+        newGame.tap()
+        let start = app.buttons["Start game"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        XCTAssertTrue(start.waitForNonExistence(timeout: 5))
+    }
+
+    /// Also run on the smallest supported iPhone; see board-contrast-qa.yml.
+    func testBannerLeavesTheWholeBoardVisible() {
+        continueAfterFailure = false
+        let app = launch(extra: ["-UltimateQAAds"])
+        let banner = app.descendants(matching: .any)["qa-banner"].firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 10))
+        capture(app, "Adaptive-banner-\(Int(app.frame.width))x\(Int(app.frame.height))")
+        let lastRow = (6...8).map { cell(app, 8, $0).frame.maxY }.max() ?? .infinity
+        XCTAssertLessThanOrEqual(lastRow, banner.frame.minY, "The banner must not cover the board")
+        XCTAssertGreaterThanOrEqual(cell(app, 0, 0).frame.minY, 0)
+        XCTAssertGreaterThanOrEqual(banner.frame.height, 50)
+        XCTAssertLessThanOrEqual(banner.frame.height, 150)
+        XCTAssertLessThanOrEqual(banner.frame.width, app.frame.width)
+    }
+
+    func testFullScreenAdOnlyBetweenGames() {
+        continueAfterFailure = false
+        let app = launch(extra: ["-UltimateQAAds", "-UltimateQANearWinEasy", "-UltimateQAFourFinishedGames"])
+        let shown = app.staticTexts["qa-interstitials"].firstMatch
+        winFromNearWin(app)
+        XCTAssertFalse(shown.waitForExistence(timeout: 2), "Never on the result itself")
+        startNewGame(app)
+        XCTAssertTrue(shown.waitForExistence(timeout: 5))
+        XCTAssertEqual(shown.label, "Full-screen ads: 1")
+        startNewGame(app) // The unfinished game is abandoned.
+        XCTAssertFalse(app.staticTexts["Full-screen ads: 2"].waitForExistence(timeout: 2))
+    }
+
+    func testNoFullScreenAdEarlyOrAfterARatingRequest() {
+        continueAfterFailure = false
+        let early = launch(extra: ["-UltimateQAAds", "-UltimateQANearWinEasy"])
+        winFromNearWin(early)
+        startNewGame(early)
+        XCTAssertFalse(early.staticTexts["qa-interstitials"].waitForExistence(timeout: 3))
+        early.terminate()
+        let rated = launch(extra: ["-UltimateQAAds", "-UltimateQANearWinMedium", "-UltimateQAFourFinishedGames"])
+        winFromNearWin(rated)
+        XCTAssertTrue(rated.staticTexts["qa-review-requested"].waitForExistence(timeout: 8))
+        dismissRatingSheetIfShown(rated)
+        startNewGame(rated)
+        XCTAssertFalse(rated.staticTexts["qa-interstitials"].waitForExistence(timeout: 3))
+    }
+
+    /// Simulators show the system sheet for Debug builds; its wording is Apple's.
+    private func dismissRatingSheetIfShown(_ app: XCUIApplication) {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for host in [app, springboard] {
+            let notNow = host.buttons["Not Now"].firstMatch
+            if notNow.waitForExistence(timeout: 3) { notNow.tap(); return }
+        }
+    }
+
     func testSettingsOffersRateLink() {
         continueAfterFailure = false
         let app = launch()

@@ -1,6 +1,6 @@
 # Ultimate Tic/Tac/Toe — Privacy Policy
 
-**Last updated: December 3, 2026**
+**Last updated: December 25, 2026**
 
 **Current public privacy policy:** https://killjoy00.github.io/Ultttt/privacy/
 
@@ -22,7 +22,7 @@ If you choose online play, achievements, or leaderboards, Apple Game Center hand
 
 ## Purchases
 
-The optional Remove Ads upgrade is not offered in iOS versions 1.0 and 1.0.1. If enabled in a later release, Apple's StoreKit handles payments and validates purchases; the game receives verified entitlements, not payment card information.
+The optional one-time Remove Ads upgrade is available from iOS version 1.0.2. Apple's StoreKit handles payments and validates purchases; the game receives verified entitlements, not payment card information.
 
 ## Advertising and privacy choices
 
@@ -30,7 +30,9 @@ The free game integrates Google AdMob advertising and Google's User Messaging Pl
 
 For Google's practices see https://policies.google.com/privacy and https://business.safety.google/privacy/.
 
-If a verified Remove Ads purchase is active, the game does not request banner ads. In version 1.0.1, when UMP requires a privacy-options entry, choose More → Remove Ads → Advertising privacy choices independently of any purchase. In 1.0 that in-app option is unavailable; see the public privacy choices page for other controls.
+From version 1.1, ads can be banners or, between games, full-screen ads. Both use the same Google services and the same consent choices described above. The game stores on your device how many games you have finished and when a full-screen ad or rating request last appeared, only to limit how often they appear.
+
+If a verified Remove Ads purchase is active, the game does not request ads of either type. From version 1.0.1, when UMP requires a privacy-options entry, choose More → Remove Ads → Advertising privacy choices independently of any purchase. In 1.0 that in-app option is unavailable; see the public privacy choices page for other controls.
 
 ## Notifications
 

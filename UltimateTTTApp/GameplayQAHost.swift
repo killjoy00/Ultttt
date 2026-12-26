@@ -36,12 +36,19 @@ private final class GameplayQAFixture: ObservableObject {
     }
 }
 
-/// Lets a UI test see the app's own decision. The system rating sheet belongs
-/// to iOS, which may decline to show it.
-private struct QAReviewMarker: View {
+/// Lets a UI test see the app's own decisions. The system rating sheet belongs
+/// to iOS, which may decline to show it, and ads belong to Google.
+private struct QADecisionMarkers: View {
     @ObservedObject var engagement: EngagementStore
+    @ObservedObject var ads: AdManager
 
     var body: some View {
+        if ads.standInInterstitials > 0 {
+            Text("Full-screen ads: \(ads.standInInterstitials)")
+                .font(.system(size: 6))
+                .allowsHitTesting(false)
+                .accessibilityIdentifier("qa-interstitials")
+        }
         if engagement.reviewRequestedForGame != nil {
             Text("Review requested")
                 .font(.system(size: 6))
@@ -58,7 +65,9 @@ struct GameplayQAHost: View {
     @StateObject private var fixture: GameplayQAFixture
     @StateObject private var gameCenter = GameCenterManager()
     @StateObject private var purchases = PurchaseManager()
-    @StateObject private var ads = AdManager()
+    @StateObject private var ads = AdManager(
+        usesTestStandIns: ProcessInfo.processInfo.arguments.contains("-UltimateQAAds")
+    )
 
     private let arguments = ProcessInfo.processInfo.arguments
 
@@ -74,7 +83,7 @@ struct GameplayQAHost: View {
             .environment(\.dynamicTypeSize,
                          arguments.contains("-UltimateQALargeText") ? .accessibility3 : .large)
             .overlay(alignment: .topLeading) {
-                QAReviewMarker(engagement: fixture.engagement)
+                QADecisionMarkers(engagement: fixture.engagement, ads: ads)
             }
     }
 }
