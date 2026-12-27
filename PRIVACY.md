@@ -1,6 +1,6 @@
 # Ultimate Tic/Tac/Toe — Privacy Policy
 
-**Last updated: December 25, 2026**
+**Last updated: December 26, 2026**
 
 **Current public privacy policy:** https://killjoy00.github.io/Ultttt/privacy/
 
@@ -50,6 +50,6 @@ Ultimate Tic/Tac/Toe is a general-audience strategy game. Apple Game Center and 
 
 ## Contact
 
-For support and privacy inquiries use https://github.com/killjoy00/Ultttt/issues. **Do not include sensitive personal information in public GitHub issues.**
+For support and privacy inquiries, email gamingforwardllc@gmail.com.
 
 The developer may update this policy when game features or third-party services change. The App Store's published privacy disclosures will reflect the final production SDK configuration.

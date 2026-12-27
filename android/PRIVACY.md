@@ -1,6 +1,6 @@
 # Ultimate Tic/Tac/Toe for Android — Privacy Policy
 
-**Last updated: November 19, 2026**
+**Last updated: December 26, 2026**
 
 This policy describes the **Android offline test version** of Ultimate Tic/Tac/Toe (package `com.killjoy00.ultttt`). The iPhone app has a different privacy policy because it offers Apple Game Center and advertising-related functionality.
 
@@ -30,4 +30,4 @@ If future Android versions add online multiplayer, Google Play Games, advertisem
 
 ## Questions
 
-For support or privacy inquiries, see [the project support page](https://killjoy00.github.io/Ultttt/support/) or [open a GitHub issue](https://github.com/killjoy00/Ultttt/issues). Avoid posting personal or sensitive details in public issues.
+For support or privacy inquiries, email gamingforwardllc@gmail.com or see the [support page](https://tictactoe.gamingforward.planitnow.us/support/).
