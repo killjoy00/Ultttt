@@ -25,11 +25,7 @@ struct TutorialSheet: View {
         case welcome, playAnywhere, followBoard, freeTurn, ready
     }
 
-    private let positions = [
-        "top-left", "top-middle", "top-right",
-        "middle-left", "center", "middle-right",
-        "bottom-left", "bottom-middle", "bottom-right"
-    ]
+    private let positions = BoardPosition.names
 
     var body: some View {
         ZStack {
@@ -200,13 +196,13 @@ struct TutorialSheet: View {
     private var explanation: String {
         switch stage {
         case .welcome:
-            "It's tic tac toe with a twist: every square you choose decides your opponent's next board. Give it three quick moves, or jump straight in."
+            String(localized: "It's tic tac toe with a twist: every square you choose decides your opponent's next board. Give it three quick moves, or jump straight in.")
         case .playAnywhere:
             "You're X. There are nine smaller boards, and the opening move can go in any empty square. Your turn!"
         case .followBoard:
             "Look at where you placed X. That square sends O to the matching board. The coral outline shows where O can play."
         case .freeTurn:
-            "Here's an example: the center board has already been won. If a move sends you there, you can pick any board that's still open."
+            String(localized: "Here's an example: the center board has already been won. If a move sends you there, you can pick any board that's still open.")
         case .ready:
             "Claim three small boards across, down, or diagonally to win the match. You know the trick. The rest is strategy."
         }
@@ -288,7 +284,7 @@ struct TutorialSheet: View {
         .shadow(color: GameStyle.shadow, radius: 16, x: 0, y: 8)
         .onAppear { artworkIsFloating = !reduceMotion }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("An illustrated Ultimate Tic Tac Toe board with X and O moves")
+        .accessibilityLabel("An illustrated \(GameTitle.full) board with X and O moves")
     }
 
     /// Preview follows the actual move rules; it doesn't modify the real match.
@@ -424,7 +420,7 @@ struct TutorialSheet: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(GameStyle.muted)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 34)
+                    .frame(minHeight: 34)
                     .accessibilityIdentifier("tutorial-play-now")
             case .ready:
                 primaryButton("Let's play", systemImage: "checkmark") { close() }
@@ -432,7 +428,7 @@ struct TutorialSheet: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(GameStyle.muted)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 34)
+                    .frame(minHeight: 34)
                     .accessibilityIdentifier("tutorial-restart")
             case .playAnywhere, .followBoard, .freeTurn:
                 HStack(spacing: 10) {
@@ -456,7 +452,8 @@ struct TutorialSheet: View {
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity)
         .background {
-            GameStyle.background.opacity(0.97)
+            // Solid, so text scrolling underneath never shows through.
+            GameStyle.background
                 .ignoresSafeArea(edges: .bottom)
         }
         .overlay(alignment: .top) {
@@ -476,7 +473,7 @@ struct TutorialSheet: View {
             .font(.headline)
             .foregroundStyle(GameStyle.onAccent)
             .padding(.horizontal, 20)
-            .frame(height: 54)
+            .frame(minHeight: 54)
             .background(GameStyle.x, in:
                 RoundedRectangle(cornerRadius: 16, style: .continuous))
         }

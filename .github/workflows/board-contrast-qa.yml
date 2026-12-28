@@ -180,14 +180,15 @@ jobs:
         run: >-
           python3 tools/run_ui_tests.py ChallengeQA 420
           GameplayAcceptanceTests/testChallengeAFriendIsEasyToFind
-      - name: Test the share image
-        timeout-minutes: 10
+      - name: Test the share image and UK wording
+        timeout-minutes: 13
         env:
           UDID: ${{ steps.device.outputs.udid }}
           DERIVED_DATA: ${{ runner.temp }}/ultttt-board-qa
         run: >-
-          python3 tools/run_ui_tests.py ShareImageQA 420
+          python3 tools/run_ui_tests.py ShareImageQA 600
           GameplayAcceptanceTests/testShareImageShowsTheFinalBoard
+          GameplayAcceptanceTests/testUKWording
       - name: Test the share sheet
         timeout-minutes: 10
         env:

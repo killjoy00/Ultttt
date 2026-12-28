@@ -99,18 +99,23 @@ private struct ShareCardPreview: View {
     let game: UltimateGame
     @State private var image: UIImage?
 
+    private var headline: String {
+        ShareResult.line(for: game, mode: .computer(.medium), title: GameTitle.full) ?? ""
+    }
+
     var body: some View {
         ZStack {
             Color.clear
             if let image {
                 Image(uiImage: image).resizable().scaledToFit()
+                    .accessibilityLabel(headline)
                     .accessibilityIdentifier("share-card-image")
             }
         }
         .task {
             image = try? SharedResult(
                 game: game,
-                headline: ShareResult.line(for: game, mode: .computer(.medium)) ?? "",
+                headline: headline,
                 colorScheme: ProcessInfo.processInfo.arguments.contains("-UltimateScreenshotDark") ? .dark : .light
             ).image()
         }

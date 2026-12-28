@@ -115,6 +115,46 @@ final class GameplayAcceptanceTests: XCTestCase {
         }
     }
 
+    /// UK players know the game as noughts and crosses, and spell it "centre".
+    func testUKWording() {
+        continueAfterFailure = false
+        func launchUK(_ scene: String) -> XCUIApplication {
+            let app = XCUIApplication()
+            app.launchArguments = ["-UltimateStoreScreenshot", scene,
+                                   "-AppleLanguages", "(en-GB)", "-AppleLocale", "en_GB"]
+            app.launch()
+            return app
+        }
+        func text(_ app: XCUIApplication, containing words: String) -> XCUIElement {
+            app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+        }
+
+        let share = launchUK("sharecard")
+        let card = share.images["share-card-image"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        XCTAssertTrue(card.label.contains("at Ultimate Noughts & Crosses in"), card.label)
+        capture(share, "UK-share-image")
+        share.terminate()
+
+        let app = launchUK("tutorial")
+        XCTAssertTrue(text(app, containing: "It's noughts and crosses with a twist").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["ULTIMATE NOUGHTS & CROSSES"].exists)
+        capture(app, "UK-tutorial")
+        app.buttons["tutorial-primary"].firstMatch.tap()
+        for square in [4, 0] { // X's center square sends O to the center board.
+            let next = cell(app, 4, square)
+            XCTAssertTrue(next.waitForExistence(timeout: 5))
+            reveal(next, in: app)
+            next.tap()
+            if square == 4 {
+                XCTAssertTrue(text(app, containing: "O must play in the centre board").waitForExistence(timeout: 5))
+            }
+        }
+        XCTAssertTrue(text(app, containing: "the centre board has already been won").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["CENTRE BOARD IS ALREADY WON"].exists)
+        capture(app, "UK-tutorial-free-turn")
+    }
+
     func testChallengeAFriendIsEasyToFind() {
         continueAfterFailure = false
         let app = launch()

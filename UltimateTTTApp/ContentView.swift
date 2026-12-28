@@ -58,11 +58,12 @@ struct ContentView: View {
     private var shareHeadline: String? {
         if online {
             guard let mark = gameCenter.localMark else { return nil }
-            return ShareResult.line(for: displayedGame, mode: .online(localMark: mark))
+            return ShareResult.line(for: displayedGame, mode: .online(localMark: mark), title: GameTitle.full)
         }
         return ShareResult.line(
             for: displayedGame,
-            mode: session.mode == .solo ? .computer(session.difficulty) : .passAndPlay
+            mode: session.mode == .solo ? .computer(session.difficulty) : .passAndPlay,
+            title: GameTitle.full
         )
     }
 
@@ -678,7 +679,7 @@ struct ContentView: View {
 enum BoardPosition {
     static let names = [
         "top-left", "top-middle", "top-right",
-        "middle-left", "center", "middle-right",
+        "middle-left", String(localized: "center"), "middle-right",
         "bottom-left", "bottom-middle", "bottom-right"
     ]
 }

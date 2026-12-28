@@ -1,3 +1,12 @@
 /* The UK App Store name is Ultimate Noughts & Crosses, so the titles match it. */
 "Tic Tac Toe" = "Noughts & Crosses";
 "ULTIMATE TIC TAC TOE" = "ULTIMATE NOUGHTS & CROSSES";
+"Ultimate Tic Tac Toe" = "Ultimate Noughts & Crosses";
+"It's tic tac toe with a twist: every square you choose decides your opponent's next board. Give it three quick moves, or jump straight in." = "It's noughts and crosses with a twist: every square you choose decides your opponent's next board. Give it three quick moves, or jump straight in.";
+
+/* Spelling. */
+"center" = "centre";
+"CENTER BOARD IS ALREADY WON" = "CENTRE BOARD IS ALREADY WON";
+"Here's an example: the center board has already been won. If a move sends you there, you can pick any board that's still open." = "Here's an example: the centre board has already been won. If a move sends you there, you can pick any board that's still open.";
+"Practice again" = "Practise again";
+"Today's puzzle won't count toward your streak." = "Today's puzzle won't count towards your streak.";
