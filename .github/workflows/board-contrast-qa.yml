@@ -29,7 +29,6 @@ concurrency:
 
 jobs:
   screenshots:
-    if: false # TEMPORARY
     # Every UI test runs on iOS 26 and iOS 27. On GitHub's iOS 27 image the 27.0
     # simulator overloads the Mac until it stops responding, even with no app
     # installed (actions/runner-images#15553), so iOS 27.2 is used there.
@@ -346,14 +345,7 @@ jobs:
         env:
           UDID: ${{ steps.device.outputs.udid }}
         run: python3 tools/settle_simulator.py "$UDID"
-      - name: Count lost taps (TEMPORARY)
-        timeout-minutes: 34
-        env:
-          UDID: ${{ steps.device.outputs.udid }}
-          DERIVED_DATA: ${{ runner.temp }}/ultttt-ipad-qa
-        run: python3 tools/run_ui_tests.py IPadQA 1900 IPadAcceptanceTests/testCountLostTaps
       - name: Test layout, rotation, sheets and accessibility
-        if: false # TEMPORARY
         timeout-minutes: 28
         env:
           UDID: ${{ steps.device.outputs.udid }}
@@ -382,7 +374,6 @@ jobs:
           retention-days: 30
 
   purchases:
-    if: false # TEMPORARY
     # Run purchase verification independently. StoreKit Test on the 26.5 CLI
     # runner cannot save the local configuration (FB22237318); use 26.2.
     name: iPhone StoreKit purchase acceptance

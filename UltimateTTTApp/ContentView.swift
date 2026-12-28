@@ -108,7 +108,6 @@ struct ContentView: View {
                 .coordinateSpace(.named(Self.boardColumn))
             }
             .scrollBounceBehavior(layout.isSideBySide ? .basedOnSize : .automatic)
-            .scrollDisabled(ProcessInfo.processInfo.arguments.contains("-UltimateQANoScroll")) // TEMPORARY
         }
     }
 
