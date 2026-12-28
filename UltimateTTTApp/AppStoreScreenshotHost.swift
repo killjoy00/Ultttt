@@ -53,7 +53,8 @@ struct AppStoreScreenshotHost: View {
             sampleStats.recordSolo(id: id, result: item.0, difficulty: item.1, moves: item.2)
         }
         _statistics = StateObject(wrappedValue: sampleStats)
-        _puzzles = StateObject(wrappedValue: .staged(storage: storage, solvedDaysBefore: 6))
+        // Puzzle 77 sends X to one board, so the picture shows where to play.
+        _puzzles = StateObject(wrappedValue: .staged(storage: storage, number: 77, solvedDaysBefore: 6))
     }
 
     var body: some View {

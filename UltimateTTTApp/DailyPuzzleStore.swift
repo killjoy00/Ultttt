@@ -133,12 +133,12 @@ final class DailyPuzzleStore: ObservableObject {
     }
 
     #if DEBUG
-    /// Puzzle 1 on its own day, after some solved ones. For tests and store pictures.
-    static func staged(storage: UserDefaults, solvedDaysBefore days: Int) -> DailyPuzzleStore {
+    /// A puzzle on its own day, after some solved ones. For tests and store pictures.
+    static func staged(storage: UserDefaults, number: Int = 1, solvedDaysBefore days: Int) -> DailyPuzzleStore {
         if days > 0, storage.data(forKey: key) == nil {
             var progress = PuzzleProgress()
-            for number in (1 - days)...0 {
-                var attempt = PuzzleAttempt(puzzle: .puzzle(number: number))
+            for earlier in (number - days)..<number {
+                var attempt = PuzzleAttempt(puzzle: .puzzle(number: earlier))
                 while let move = attempt.solutionMove {
                     attempt.play(move)
                     attempt.playReply()
@@ -148,7 +148,7 @@ final class DailyPuzzleStore: ObservableObject {
             storage.set(try? JSONEncoder().encode(progress), forKey: key)
         }
         let noon = Calendar(identifier: .gregorian)
-            .date(from: DateComponents(year: 2026, month: 12, day: 28, hour: 12))!
+            .date(from: DateComponents(year: 2026, month: 12, day: 27 + number, hour: 12))!
         return DailyPuzzleStore(storage: storage, now: { noon })
     }
     #endif
