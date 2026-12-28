@@ -164,6 +164,13 @@ final class DailyPuzzleTests: XCTestCase {
         XCTAssertEqual(progress, after)
     }
 
+    func testTheSharedLineSaysHowItWentWithoutTheAnswer() {
+        XCTAssertEqual(ShareResult.line(for: .puzzle(number: 12), wrongTries: 0, streak: 5),
+                       "Daily puzzle #12: X to move and win in 2. I got it on my first try. 5 days in a row. Can you?")
+        XCTAssertEqual(ShareResult.line(for: .puzzle(number: 13), wrongTries: 2, streak: 1),
+                       "Daily puzzle #13: X to move and win in 3. I got it in 3 tries. Can you?")
+    }
+
     func testProgressSurvivesSaving() throws {
         var progress = PuzzleProgress()
         progress.recordSolved(7)

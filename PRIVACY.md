@@ -14,7 +14,7 @@ Ultimate Tic/Tac/Toe is a game for iPhone and iPad. This policy describes inform
 
 ## Game progress
 
-Local games, game history, scores, settings, and statistics are stored on your device. The developer does not operate a separate game account or analytics server. Deleting the app deletes its on-device saved data, subject to any device backups you maintain.
+Local games, game history, scores, daily puzzle results, settings, and statistics are stored on your device. The developer does not operate a separate game account or analytics server. Deleting the app deletes its on-device saved data, subject to any device backups you maintain.
 
 ## Apple Game Center
 

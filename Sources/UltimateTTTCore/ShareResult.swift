@@ -9,6 +9,13 @@ public enum ShareResult {
         case online(localMark: Mark)
     }
 
+    /// Goes with a picture of the starting position, so it never gives away the answer.
+    public static func line(for puzzle: DailyPuzzle, wrongTries: Int, streak: Int) -> String {
+        let tries = wrongTries == 0 ? "on my first try" : "in \(wrongTries + 1) tries"
+        let run = streak > 1 ? " \(streak) days in a row." : ""
+        return "Daily puzzle #\(puzzle.number): X to move and win in \(puzzle.winIn). I got it \(tries).\(run) Can you?"
+    }
+
     /// Nil until the game is finished.
     public static func line(for game: UltimateGame, mode: Mode) -> String? {
         let title = "Ultimate Tic Tac Toe"

@@ -204,6 +204,15 @@ jobs:
         run: >-
           python3 tools/run_ui_tests.py StoreScenesQA 420
           GameplayAcceptanceTests/testStoreScenesRender
+      - name: Test the daily puzzle
+        timeout-minutes: 13
+        env:
+          UDID: ${{ steps.device.outputs.udid }}
+          DERIVED_DATA: ${{ runner.temp }}/ultttt-board-qa
+        run: >-
+          python3 tools/run_ui_tests.py PuzzleQA 600
+          GameplayAcceptanceTests/testDailyPuzzleMistakeThenSolved
+          GameplayAcceptanceTests/testDailyPuzzleSolutionInDarkLargeText
       - name: Test ads between games
         timeout-minutes: 15
         env:

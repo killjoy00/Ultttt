@@ -14,6 +14,7 @@ struct AppStoreScreenshotHost: View {
     @StateObject private var ads = AdManager()
     @StateObject private var statistics: GameStatisticsStore
     @StateObject private var engagement = EngagementStore()
+    @StateObject private var puzzles: DailyPuzzleStore
 
     init(scenario: String) {
         self.scenario = scenario
@@ -52,11 +53,14 @@ struct AppStoreScreenshotHost: View {
             sampleStats.recordSolo(id: id, result: item.0, difficulty: item.1, moves: item.2)
         }
         _statistics = StateObject(wrappedValue: sampleStats)
+        _puzzles = StateObject(wrappedValue: .staged(storage: storage, solvedDaysBefore: 6))
     }
 
     var body: some View {
         Group {
             switch scenario {
+            case "puzzle":
+                DailyPuzzleView(puzzles: puzzles)
             case "setup":
                 NewGameSheet(mode: .solo, difficulty: .medium, onStart: { _, _ in }, onChallengeFriend: {})
             case "tutorial":
@@ -75,7 +79,7 @@ struct AppStoreScreenshotHost: View {
                 ContentView(
                     session: session, gameCenter: gameCenter,
                     purchases: purchases, ads: ads, statistics: statistics,
-                    engagement: engagement
+                    engagement: engagement, puzzles: puzzles
                 )
             }
         }

@@ -167,6 +167,32 @@ final class IPadAcceptanceTests: XCTestCase {
         XCTAssertTrue(filled, "The share popover stayed empty")
     }
 
+    @MainActor
+    func testDailyPuzzleInBothOrientations() throws {
+        let app = launch()
+        app.buttons["daily-puzzle"].firstMatch.tap()
+        let status = app.descendants(matching: .any)["puzzle-status"].firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: 10))
+        for landscape in [false, true, false] {
+            rotate(app, landscape: landscape)
+            let board = boardFrame(app)
+            capture(app, "puzzle")
+            XCTAssertTrue(app.frame.contains(board), "Whole board on screen")
+            XCTAssertGreaterThanOrEqual(board.width, 500)
+            XCTAssertTrue(status.isHittable)
+            XCTAssertTrue(app.frame.contains(app.descendants(matching: .any)["puzzle-streak"].firstMatch.frame))
+        }
+        try app.performAccessibilityAudit(for: [.sufficientElementDescription, .trait])
+        rotate(app, landscape: true)
+        play("X", on: "board-6-cell-0", in: app)
+        XCTAssertTrue(app.buttons.matching(identifier: "board-0-cell-2")
+            .matching(NSPredicate(format: "label CONTAINS ', O'")).firstMatch.waitForExistence(timeout: 5))
+        rotate(app, landscape: false)
+        play("X", on: "board-6-cell-2", in: app)
+        XCTAssertTrue(app.buttons["share-result"].firstMatch.waitForExistence(timeout: 5))
+        capture(app, "puzzle-solved")
+    }
+
     /// What VoiceOver depends on: every element found, described and reachable.
     /// It does not replace listening to VoiceOver on a real iPad.
     @MainActor

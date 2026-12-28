@@ -78,11 +78,11 @@ final class GameplayAcceptanceTests: XCTestCase {
         capture(app, "Share-sheet")
     }
 
-    /// The five proposed App Store scenes, captured from the running app.
+    /// The App Store scenes, captured from the running app.
     func testStoreScenesRender() {
         continueAfterFailure = false
         for (scene, expected) in [("nearwin", "Your move"), ("board", "turn"), ("online", "Your turn"),
-                                  ("computer", "Your move"), ("tutorial", "")] {
+                                  ("computer", "Your move"), ("tutorial", ""), ("puzzle", "")] {
             let app = XCUIApplication()
             app.launchArguments = ["-UltimateStoreScreenshot", scene]
             app.launch()
@@ -190,6 +190,106 @@ final class GameplayAcceptanceTests: XCTestCase {
             let notNow = host.buttons["Not Now"].firstMatch
             if notNow.waitForExistence(timeout: 3) { notNow.tap(); return }
         }
+    }
+
+    private func waitFor(_ text: String, in element: XCUIElement) {
+        let shown = NSPredicate(format: "label CONTAINS %@", text)
+        wait(for: [expectation(for: shown, evaluatedWith: element)], timeout: 8)
+    }
+
+    private func openPuzzle(_ app: XCUIApplication) -> XCUIElement {
+        let open = app.buttons["daily-puzzle"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        open.tap()
+        let status = app.descendants(matching: .any)["puzzle-status"].firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: 10))
+        return status
+    }
+
+    private func value(_ app: XCUIApplication, _ id: String) -> String? {
+        app.descendants(matching: .any)[id].firstMatch.value as? String
+    }
+
+    /// Puzzle 1: the lower-left board's top-left square, then its top-right.
+    func testDailyPuzzleMistakeThenSolved() {
+        continueAfterFailure = false
+        let app = launch(extra: ["-UltimateQAPuzzleStreak"])
+        XCTAssertTrue(app.buttons["daily-puzzle"].waitForExistence(timeout: 10))
+        XCTAssertEqual(value(app, "daily-puzzle"), "Today's puzzle is waiting")
+        capture(app, "Puzzle-entry")
+        let status = openPuzzle(app)
+        XCTAssertTrue(status.label.contains("Your move"))
+        XCTAssertEqual(value(app, "puzzle-streak"), "2")
+        capture(app, "Puzzle-start")
+        let last = cell(app, 8, 8).frame
+        XCTAssertLessThanOrEqual(last.maxY, app.frame.maxY, "Whole board visible without scrolling")
+
+        cell(app, 0, 4).tap() // Wins a small board, but lets O escape.
+        waitFor("Not that one", in: status)
+        capture(app, "Puzzle-mistake")
+        XCTAssertFalse(cell(app, 6, 0).isEnabled, "The board waits for the mistake to be taken back")
+        XCTAssertFalse(app.buttons["puzzle-show-solution"].exists)
+        let takeBack = app.buttons["puzzle-take-back"].firstMatch
+        reveal(takeBack, in: app)
+        takeBack.tap()
+        waitFor("Your move", in: status)
+        XCTAssertTrue(cell(app, 0, 4).label.contains("empty"))
+
+        reveal(cell(app, 6, 0), in: app)
+        cell(app, 6, 0).tap()
+        waitFor("Right!", in: status)
+        capture(app, "Puzzle-right")
+        cell(app, 6, 2).tap()
+        waitFor("Solved!", in: status)
+        XCTAssertTrue(status.label.contains("2 tries"))
+        XCTAssertEqual(value(app, "puzzle-streak"), "3")
+        reveal(app.buttons["share-result"].firstMatch, in: app)
+        capture(app, "Puzzle-solved")
+
+        app.buttons["puzzle-done"].firstMatch.tap()
+        let entry = app.buttons["daily-puzzle"].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
+        XCTAssertEqual(value(app, "daily-puzzle"), "Done for today")
+        XCTAssertTrue(cell(app, 0, 4).label.contains("empty"), "The player's own game is untouched")
+
+        app.terminate()
+        let again = launch(resume: true)
+        let reopened = openPuzzle(again)
+        XCTAssertTrue(reopened.label.contains("Solved!"))
+        XCTAssertTrue(cell(again, 6, 2).label.contains(", X"))
+        XCTAssertEqual(value(again, "puzzle-streak"), "3")
+    }
+
+    func testDailyPuzzleSolutionInDarkLargeText() {
+        continueAfterFailure = false
+        let app = launch(dark: true, largeText: true, extra: ["-UltimateQAPuzzleStreak"])
+        let status = openPuzzle(app)
+        capture(app, "Puzzle-dark-large-text")
+        for attempt in 1...3 {
+            XCTAssertFalse(app.buttons["puzzle-show-solution"].exists, "Too early after \(attempt - 1) tries")
+            let wrong = cell(app, 0, 4)
+            for _ in 0..<5 where !wrong.isHittable { app.swipeUp() }
+            wrong.tap()
+            waitFor("Not that one", in: status)
+            let takeBack = app.buttons["puzzle-take-back"].firstMatch
+            reveal(takeBack, in: app)
+            takeBack.tap()
+            for _ in 0..<5 { app.swipeDown() }
+        }
+        let show = app.buttons["puzzle-show-solution"].firstMatch
+        reveal(show, in: app)
+        capture(app, "Puzzle-offer-solution")
+        show.tap()
+        let confirm = app.alerts.buttons["Show solution"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        capture(app, "Puzzle-confirm-solution")
+        confirm.tap()
+        waitFor("That's the solution", in: status)
+        XCTAssertTrue(cell(app, 6, 2).label.contains(", X"))
+        XCTAssertEqual(value(app, "puzzle-solved"), "2", "Not counted as solved")
+        XCTAssertFalse(app.buttons["share-result"].exists)
+        for _ in 0..<5 { app.swipeDown() }
+        capture(app, "Puzzle-solution-shown")
     }
 
     func testSettingsOffersRateLink() {

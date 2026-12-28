@@ -11,6 +11,7 @@ struct ContentView: View {
     @ObservedObject var ads: AdManager
     @ObservedObject var statistics: GameStatisticsStore
     @ObservedObject var engagement: EngagementStore
+    @ObservedObject var puzzles: DailyPuzzleStore
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.requestReview) private var requestReview
     /// The game whose win may lead to a rating request.
@@ -23,6 +24,7 @@ struct ContentView: View {
     @State private var showingStatistics = false
     @State private var showingSettings = false
     @State private var showingReplay = false
+    @State private var showingPuzzle = false
     @State private var challengeAfterNewGameSheet = false
     @State private var interstitialAfterNewGameSheet = false
     /// Where the board ends when scrolled to the top.
@@ -206,6 +208,7 @@ struct ContentView: View {
         .sheet(isPresented: $showingReplay) {
             MatchReplaySheet(game: displayedGame)
         }
+        .fullScreenCover(isPresented: $showingPuzzle) { DailyPuzzleView(puzzles: puzzles) }
         .alert("Game Center", isPresented: Binding(
             get: { gameCenter.errorMessage != nil },
             set: { if !$0 { gameCenter.errorMessage = nil } }
@@ -238,6 +241,7 @@ struct ContentView: View {
         .task(id: reviewContext) { await requestReviewIfStillOnWin() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
+                puzzles.checkDate()
                 gameCenter.refreshTurnCounts()
                 if !gameCenter.isSubmitting && !gameCenter.isRematching { gameCenter.refresh() }
                 session.resumeComputerTurn()
@@ -299,6 +303,11 @@ struct ContentView: View {
         return ads.canShowAds && (!AppFeatureFlags.removeAdsAvailable || purchases.mayRequestAds)
     }
 
+    private func openPuzzle() {
+        puzzles.openToday()
+        showingPuzzle = true
+    }
+
     private var header: some View {
         HStack(spacing: 12) {
             Image(systemName: "square.grid.3x3.fill")
@@ -318,12 +327,34 @@ struct ContentView: View {
                     .tracking(-0.55)
                     .foregroundStyle(GameStyle.text)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.65)
             }
 
             Spacer(minLength: 8)
 
+            Button { openPuzzle() } label: {
+                Image(systemName: "puzzlepiece.fill")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(GameStyle.text)
+                    .frame(width: 44, height: 44)
+                    .background(GameStyle.surface, in: Circle())
+                    .overlay(Circle().strokeBorder(GameStyle.outline))
+                    .overlay(alignment: .topTrailing) {
+                        if puzzles.isWaiting {
+                            Circle().fill(GameStyle.o)
+                                .frame(width: 13, height: 13)
+                                .overlay(Circle().strokeBorder(GameStyle.background, lineWidth: 2))
+                        }
+                    }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Daily puzzle")
+            .accessibilityValue(puzzles.isWaiting ? "Today's puzzle is waiting" : "Done for today")
+            .accessibilityIdentifier("daily-puzzle")
+
             Menu {
+                Button("Daily puzzle", systemImage: "puzzlepiece") { openPuzzle() }
+                    .accessibilityIdentifier("daily-puzzle-menu")
                 Button("Challenge a friend", systemImage: "person.badge.plus") { gameCenter.challengeFriend() }
                     .accessibilityIdentifier("challenge-friend-menu")
                 Button("Interactive tutorial", systemImage: "hand.tap") { showingTutorial = true }
@@ -1016,7 +1047,8 @@ private struct RulesSheet: View {
         purchases: PurchaseManager(),
         ads: AdManager(),
         statistics: GameStatisticsStore(),
-        engagement: EngagementStore()
+        engagement: EngagementStore(),
+        puzzles: DailyPuzzleStore()
     )
     .preferredColorScheme(.light)
 }
@@ -1028,7 +1060,8 @@ private struct RulesSheet: View {
         purchases: PurchaseManager(),
         ads: AdManager(),
         statistics: GameStatisticsStore(),
-        engagement: EngagementStore()
+        engagement: EngagementStore(),
+        puzzles: DailyPuzzleStore()
     )
     .preferredColorScheme(.dark)
 }
@@ -1036,7 +1069,7 @@ private struct RulesSheet: View {
 
 /// Places three views: the controls above the board, the board, and the
 /// controls below it. Rotating only moves them.
-private struct GameScreenLayout: Layout {
+struct GameScreenLayout: Layout {
     static let spacing: CGFloat = 14
     let arrangement: BoardLayout
     let viewport: CGSize
