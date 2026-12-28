@@ -9,26 +9,33 @@ enum GameTitle {
 }
 
 /// The picture that gets shared: the player's real final board, drawn by the
-/// same board view the game uses.
+/// same board view the game uses. Wide and short, so it stays small in a chat.
 struct ShareCard: View {
     let game: UltimateGame
     let headline: String
+    private static let boardSize: CGFloat = 128
 
     var body: some View {
-        VStack(spacing: 16) {
-            Text(verbatim: GameTitle.full)
-                .font(.system(size: 25, weight: .bold, design: .rounded))
-                .foregroundStyle(GameStyle.text)
+        HStack(spacing: 14) {
+            // Drawn at its size in the game, then shrunk, so its proportions stay right.
             UltimateBoardView(game: game, canInteract: false) { _, _ in }
                 .frame(width: 344, height: 344)
-            Text(headline)
-                .font(.system(size: 17, weight: .semibold, design: .rounded))
-                .foregroundStyle(GameStyle.text)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+                .scaleEffect(Self.boardSize / 344)
+                .frame(width: Self.boardSize, height: Self.boardSize)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(verbatim: GameTitle.full)
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .foregroundStyle(GameStyle.muted)
+                    .lineLimit(1)
+                Text(headline)
+                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                    .foregroundStyle(GameStyle.text)
+            }
+            .minimumScaleFactor(0.8)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(24)
-        .frame(width: 392)
+        .padding(12)
+        .frame(width: 340, height: Self.boardSize + 24)
         .background(GameStyle.background)
     }
 }
@@ -76,7 +83,8 @@ struct ShareResultButton: View {
         ShareLink(
             item: result,
             subject: Text(verbatim: GameTitle.full),
-            message: Text(verbatim: "\(headline)\n\(AppStoreLinks.ultimateTicTacToe.absoluteString)"),
+            // The picture already says the result, so the message is only the link.
+            message: Text(verbatim: AppStoreLinks.ultimateTicTacToe.absoluteString),
             preview: SharePreview(headline, image: result)
         ) {
             Label("Share result", systemImage: "square.and.arrow.up")
