@@ -50,10 +50,10 @@ struct DailyPuzzleView: View {
 
     private var goal: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text("Win in \(puzzles.puzzle.winIn) moves")
+            Text("Win in the fewest moves")
                 .font(.system(.title, design: .rounded, weight: .bold))
                 .accessibilityAddTraits(.isHeader)
-            Text("You're X, and it's your move. Only one first move works.")
+            Text("You're X. Your first win is your score.")
                 .font(.subheadline)
                 .foregroundStyle(GameStyle.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -70,46 +70,38 @@ struct DailyPuzzleView: View {
     }
 
     private var message: Message {
-        let attempt = puzzles.attempt
-        if puzzles.isBusy {
-            return puzzles.ending == .revealed
+        let attempt = puzzles.attempt, best = puzzles.puzzle.winIn
+        if puzzles.isShowingSolution {
+            return puzzles.isBusy
                 ? Message(title: "Here's how", detail: "Watch X win from here.", symbol: "lightbulb.fill", color: GameStyle.x)
-                : Message(title: "O is replying…", detail: "O plays its best defence.", symbol: "circle", color: GameStyle.o)
+                : Message(title: "The quickest win", detail: "It takes \(best) moves. A new puzzle arrives at midnight.",
+                          symbol: "lightbulb.fill", color: GameStyle.muted)
         }
-        switch puzzles.ending {
-        case .solved:
-            return Message(title: "Solved!", detail: attempt.wrongTries == 0
-                               ? "First try. A new puzzle arrives at midnight."
-                               : "It took \(attempt.wrongTries + 1) tries. A new puzzle arrives at midnight.",
+        if puzzles.isBusy {
+            return Message(title: "O is replying…", detail: "It always finds its best move.", symbol: "circle", color: GameStyle.o)
+        }
+        switch attempt.game.result {
+        case .won(.x):
+            return Message(title: "You won in \(attempt.moveCount) moves!",
+                           detail: (attempt.isBest ? "Nobody can do it in fewer." : "It can be done in \(best).")
+                               + " A new puzzle arrives at midnight.",
                            symbol: "checkmark", color: GameStyle.x)
-        case .revealed:
-            return Message(title: "That's the solution", detail: "A new puzzle arrives at midnight.",
-                           symbol: "lightbulb.fill", color: GameStyle.muted)
-        case nil:
+        case .won(.o):
+            return Message(title: "O won this one", detail: "Try again. Any win today counts.",
+                           symbol: "xmark", color: GameStyle.o)
+        case .drawn:
+            return Message(title: "It's a draw", detail: "Try again. Any win today counts.",
+                           symbol: "equal", color: GameStyle.muted)
+        case .ongoing:
             break
-        }
-        if puzzles.isMistake {
-            return Message(title: "Not that one", detail: mistakeDetail, symbol: "xmark", color: GameStyle.o)
-        }
-        if attempt.movesLeft < puzzles.puzzle.winIn {
-            return Message(title: "Right!", detail: attempt.movesLeft == 1
-                               ? "Now finish it: win with this move."
-                               : "The win is still there. \(attempt.movesLeft) moves to go.",
-                           symbol: "checkmark", color: GameStyle.x)
         }
         let game = puzzles.board
         let place = game.forcedBoard.flatMap { game.legalBoards == [$0] ? BoardPosition.names[$0] : nil }
+        let destination = place.map { "Play in the \($0) board." } ?? "Play in any open board."
+        let played = attempt.moveCount
         return Message(title: "Your move",
-                       detail: place.map { "Play in the \($0) board." } ?? "Play in any open board.",
+                       detail: played == 0 ? destination : "\(played) \(played == 1 ? "move" : "moves") so far. " + destination,
                        symbol: "xmark.app", color: GameStyle.x)
-    }
-
-    private var mistakeDetail: String {
-        switch puzzles.attempt.game.result {
-        case .won: return "O wins the game. Take it back and try again."
-        case .drawn: return "The game is a draw. Take it back and try again."
-        case .ongoing: return "O's reply stops you winning in time. Take it back and try again."
-        }
     }
 
     private var status: some View {
@@ -151,35 +143,40 @@ struct DailyPuzzleView: View {
 
     @ViewBuilder
     private var actions: some View {
-        if puzzles.ending == .solved && !puzzles.isBusy {
+        if let score = puzzles.score, !puzzles.isBusy {
             ShareResultButton(
                 game: puzzles.puzzle.start,
-                headline: ShareResult.line(for: puzzles.puzzle, wrongTries: puzzles.attempt.wrongTries,
+                headline: ShareResult.line(for: puzzles.puzzle, moves: score, tries: puzzles.tries,
                                            streak: puzzles.streak)
             )
         }
-        if puzzles.isMistake && !puzzles.isBusy {
-            Button { puzzles.takeBackMistake() } label: {
-                Label("Take it back", systemImage: "arrow.uturn.backward")
-                    .font(.headline)
-                    .foregroundStyle(GameStyle.onAccent)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(GameStyle.x, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        if puzzles.canStartAgain {
+            let isOver = puzzles.attempt.isFinished
+            Button { puzzles.startAgain() } label: {
+                Label(isOver ? "Try again" : "Start again", systemImage: "arrow.counterclockwise")
+                    .font(isOver ? .headline : .subheadline.weight(.semibold))
+                    .foregroundStyle(isOver ? GameStyle.onAccent : GameStyle.x)
+                    .frame(maxWidth: .infinity, minHeight: isOver ? 50 : 44)
+                    .background(isOver ? GameStyle.x : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityIdentifier("puzzle-take-back")
+            .accessibilityIdentifier("puzzle-start-again")
         }
         if puzzles.canShowSolution {
-            Button { confirmingSolution = true } label: {
-                Label("Show the solution", systemImage: "lightbulb")
+            Button {
+                if puzzles.score == nil { confirmingSolution = true } else { puzzles.showSolution() }
+            } label: {
+                Label("Show the quickest win", systemImage: "lightbulb")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(GameStyle.x)
                     .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("puzzle-show-solution")
-            .alert("Show the solution?", isPresented: $confirmingSolution) {
-                Button("Show solution") { puzzles.showSolution() }
+            .alert("Show the quickest win?", isPresented: $confirmingSolution) {
+                Button("Show it") { puzzles.showSolution() }
                 Button("Keep trying", role: .cancel) {}
             } message: {
                 Text("Today's puzzle won't count toward your streak.")

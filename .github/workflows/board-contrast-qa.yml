@@ -211,7 +211,7 @@ jobs:
           DERIVED_DATA: ${{ runner.temp }}/ultttt-board-qa
         run: >-
           python3 tools/run_ui_tests.py PuzzleQA 600
-          GameplayAcceptanceTests/testDailyPuzzleMistakeThenSolved
+          GameplayAcceptanceTests/testDailyPuzzleLossThenWin
           GameplayAcceptanceTests/testDailyPuzzleSolutionInDarkLargeText
       - name: Test ads between games
         timeout-minutes: 15

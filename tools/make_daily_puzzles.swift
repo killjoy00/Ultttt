@@ -17,61 +17,72 @@ private struct SeededGenerator: RandomNumberGenerator {
     }
 }
 
+/// How long the quickest win is, and whether it starts by taking a small board.
+private struct Kind: Hashable {
+    let winIn: Int
+    let takesBoard: Bool
+}
+
 @main
 private struct MakeDailyPuzzles {
+    /// In a new order every week, so the day never gives anything away.
+    static let week = [
+        Kind(winIn: 2, takesBoard: false), Kind(winIn: 2, takesBoard: false), Kind(winIn: 2, takesBoard: true),
+        Kind(winIn: 3, takesBoard: false), Kind(winIn: 3, takesBoard: false), Kind(winIn: 3, takesBoard: false),
+        Kind(winIn: 3, takesBoard: true)
+    ]
+
     static func main() {
         let weeks = Int(CommandLine.arguments.dropFirst().first ?? "") ?? 104
         var random = SeededGenerator(state: 20_261_228)
-        var found: [Int: [String]] = [2: [], 3: []]
-        let wanted = [2: weeks * 5, 3: weeks * 2]
-        while wanted.contains(where: { found[$0.key]!.count < $0.value }) {
+        let days = (0..<weeks).flatMap { _ in week.shuffled(using: &random) }
+        let wanted = Dictionary(grouping: days) { $0 }.mapValues(\.count)
+        var found: [Kind: [String]] = [:]
+        while wanted.contains(where: { found[$0.key, default: []].count < $0.value }) {
             // At most one puzzle from a game, so no two look alike.
-            if let (winIn, digits) = puzzle(from: &random, needing: { found[$0]!.count < wanted[$0]! }) {
-                found[winIn]!.append(digits)
+            if let (kind, digits) = puzzle(from: &random, needing: { found[$0, default: []].count < wanted[$0, default: 0] }) {
+                found[kind, default: []].append(digits)
             }
         }
-        print("/// Made by tools/make_daily_puzzles.swift. Five two-move wins, then two\n/// three-move wins, for each week. Do not reorder.")
+        print("/// Made by tools/make_daily_puzzles.swift, one line a day. Do not reorder.\n/// The first digit is the fewest moves to win; then a board and a square per move.")
         print("enum DailyPuzzleList {\n    static let games = text.split(separator: \"\\n\")\n\n    private static let text = \"\"\"")
-        for week in 0..<weeks {
-            found[2]![(week * 5)..<(week * 5 + 5)].forEach { print("        " + $0) }
-            found[3]![(week * 2)..<(week * 2 + 2)].forEach { print("        " + $0) }
-        }
+        for kind in days { print("        \(kind.winIn)" + found[kind]!.removeFirst()) }
         print("        \"\"\"\n}")
     }
 
     /// Plays one believable game and looks for a good position in it.
     private static func puzzle(
-        from random: inout SeededGenerator, needing isNeeded: (Int) -> Bool
-    ) -> (Int, String)? {
+        from random: inout SeededGenerator, needing isNeeded: (Kind) -> Bool
+    ) -> (Kind, String)? {
         var game = UltimateGame()
         while !game.result.isFinished {
-            if game.currentPlayer == .x, (20...44).contains(game.moves.count) {
-                for winIn in 2...3 where isNeeded(winIn) && isGood(game, winIn: winIn) {
-                    return (winIn, game.moves.map { "\($0.board)\($0.cell)" }.joined())
-                }
+            if game.currentPlayer == .x, (20...44).contains(game.moves.count),
+               let kind = goodKind(of: game), isNeeded(kind) {
+                return (kind, game.moves.map { "\($0.board)\($0.cell)" }.joined())
             }
             game.play(believableMove(in: game, using: &random))
         }
         return nil
     }
 
-    private static func isGood(_ game: UltimateGame, winIn: Int) -> Bool {
+    private static func goodKind(of game: UltimateGame) -> Kind? {
         let position = ForcedWin(game)
         let legal = position.legalMoves
-        guard legal.count >= 7, !position.canForce(within: winIn - 1) else { return false }
+        guard legal.count >= 7, let winIn = (1...3).first(where: { position.canForce(within: $0) }), winIn > 1
+        else { return nil }
         let right = legal.filter { position.wins(playing: $0, within: winIn) }
-        guard right.count == 1 else { return false }
         // O must have a real choice, or the puzzle plays itself.
-        guard position.playing(right[0]).legalMoves.count >= 3 else { return false }
-        // Taking a small board is what people try first, so it should be on
-        // offer and wrong.
+        guard right.count == 1, position.playing(right[0]).legalMoves.count >= 3 else { return nil }
+        // Taking a small board is what people try first, so there is always
+        // one to take that isn't the quickest win.
         let boards = game.boardResults
         func takesBoard(_ move: Move) -> Bool {
             var next = game
             next.play(move)
             return next.boardResults != boards
         }
-        return !takesBoard(right[0]) && legal.contains(where: takesBoard)
+        guard legal.contains(where: { $0 != right[0] && takesBoard($0) }) else { return nil }
+        return Kind(winIn: winIn, takesBoard: takesBoard(right[0]))
     }
 
     /// Usually takes or blocks a small board, otherwise plays anywhere.

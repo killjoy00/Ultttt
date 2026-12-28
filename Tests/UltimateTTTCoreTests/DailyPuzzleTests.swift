@@ -10,10 +10,10 @@ final class DailyPuzzleTests: XCTestCase {
 
     func testEveryPuzzleIsLegalAndHasExactlyOneRightFirstMove() {
         XCTAssertEqual(everyPuzzle.count, 728)
-        XCTAssertEqual(Set(DailyPuzzleList.games).count, 728)
+        XCTAssertEqual(Set(DailyPuzzleList.games.map { $0.dropFirst() }).count, 728)
         for puzzle in everyPuzzle {
             let game = puzzle.start
-            XCTAssertEqual(game.moves.count * 2, DailyPuzzleList.games[puzzle.number - 1].count)
+            XCTAssertEqual(game.moves.count * 2 + 1, DailyPuzzleList.games[puzzle.number - 1].count)
             XCTAssertEqual(game.result, .ongoing)
             XCTAssertEqual(game.currentPlayer, .x)
             let position = ForcedWin(game)
@@ -47,15 +47,21 @@ final class DailyPuzzleTests: XCTestCase {
         }
     }
 
-    func testShowingTheSolutionAlwaysWinsInTheStatedMoves() {
+    private func solved(_ number: Int) -> PuzzleAttempt {
+        var attempt = PuzzleAttempt(puzzle: .puzzle(number: number))
+        while let move = attempt.solutionMove {
+            attempt.play(move)
+            attempt.playReply()
+        }
+        return attempt
+    }
+
+    func testTheSolutionAlwaysWinsInTheStatedMoves() {
         for puzzle in everyPuzzle {
-            var attempt = PuzzleAttempt(puzzle: puzzle)
-            for _ in 0..<puzzle.winIn {
-                XCTAssertFalse(attempt.isSolved, "#\(puzzle.number) O's defence should last")
-                attempt.playSolutionMove()
-            }
-            XCTAssertTrue(attempt.isSolved, "#\(puzzle.number)")
-            XCTAssertEqual(attempt.wrongTries, 0)
+            let attempt = solved(puzzle.number)
+            XCTAssertTrue(attempt.isWon, "#\(puzzle.number)")
+            XCTAssertEqual(attempt.moveCount, puzzle.winIn, "#\(puzzle.number) O's defence should last")
+            XCTAssertTrue(attempt.isBest)
         }
     }
 
@@ -79,103 +85,159 @@ final class DailyPuzzleTests: XCTestCase {
         }
     }
 
-    func testWeekdaysAreTwoMovesAndWeekendsThree() {
-        XCTAssertEqual((1...14).map(DailyPuzzle.winIn(number:)), [2, 2, 2, 2, 2, 3, 3, 2, 2, 2, 2, 2, 3, 3])
+    func testEveryWeekMixesLengthsAndKindsInNoFixedOrder() throws {
+        let all = everyPuzzle
+        var orders = Set<[Int]>()
+        for week in 0..<104 {
+            let puzzles = all[(week * 7)..<(week * 7 + 7)]
+            orders.insert(puzzles.map(\.winIn))
+            XCTAssertEqual(puzzles.map(\.winIn).sorted(), [2, 2, 2, 3, 3, 3, 3], "Week \(week)")
+            let startsByTakingABoard = try puzzles.filter { puzzle in
+                var game = puzzle.start
+                game.play(try XCTUnwrap(PuzzleAttempt(puzzle: puzzle).solutionMove))
+                return game.boardResults != puzzle.start.boardResults
+            }
+            XCTAssertEqual(startsByTakingABoard.count, 2, "Week \(week)")
+        }
+        XCTAssertGreaterThan(orders.count, 20)
     }
 
     func testTheListRepeatsInsteadOfRunningOut() {
         XCTAssertEqual(DailyPuzzle.puzzle(number: 729).start, DailyPuzzle.puzzle(number: 1).start)
         XCTAssertEqual(DailyPuzzle.puzzle(number: 0).start, DailyPuzzle.puzzle(number: 728).start)
-        XCTAssertEqual(DailyPuzzle.puzzle(number: 0).winIn, 3)
     }
 
     // MARK: Playing
 
-    func testAWrongMoveShowsAReplyAndCanBeTakenBack() throws {
-        let puzzle = DailyPuzzle.puzzle(number: 1)
-        var attempt = PuzzleAttempt(puzzle: puzzle)
-        let right = try XCTUnwrap(attempt.solutionMove)
-        let wrong = try XCTUnwrap(puzzle.start.legalMoves.first { $0 != right })
-        XCTAssertEqual(attempt.play(wrong), .wrong)
-        XCTAssertEqual(attempt.wrongTries, 1)
-        XCTAssertEqual(attempt.game.moves.count, puzzle.start.moves.count + 2)
-        XCTAssertNil(attempt.play(right), "The board waits until the mistake is taken back")
-        attempt.takeBackMistake()
-        XCTAssertEqual(attempt.game, puzzle.start)
-        XCTAssertEqual(attempt.play(right), .onTrack)
-        XCTAssertEqual(attempt.play(try XCTUnwrap(attempt.solutionMove)), .solved)
-        XCTAssertEqual(attempt.wrongTries, 1)
-    }
-
-    /// After any wrong first move, O's reply must really stop the win in time.
-    func testTheReplyToAWrongMoveReallyEscapes() {
-        for puzzle in everyPuzzle.prefix(70) {
-            for move in puzzle.start.legalMoves {
+    func testOtherFirstMovesPlayOnAndNeverBeatTheBest() {
+        for puzzle in everyPuzzle.prefix(7) {
+            for (index, first) in puzzle.start.legalMoves.enumerated() where index.isMultiple(of: 4) {
                 var attempt = PuzzleAttempt(puzzle: puzzle)
-                guard attempt.play(move) == .wrong, attempt.game.result == .ongoing else { continue }
-                XCTAssertFalse(ForcedWin(attempt.game).canForce(within: puzzle.winIn - 1), "#\(puzzle.number) \(move)")
+                let isRight = first == attempt.solutionMove
+                XCTAssertTrue(attempt.play(first))
+                XCTAssertFalse(attempt.isPlayersTurn)
+                attempt.playReply()
+                // Any legal moves will do: this is about reaching a proper end.
+                while attempt.isPlayersTurn {
+                    let position = ForcedWin(attempt.game), legal = position.legalMoves
+                    attempt.play(legal.first { position.wins(playing: $0, within: 1) } ?? legal[index % legal.count])
+                    attempt.playReply()
+                }
+                XCTAssertTrue(attempt.isFinished)
+                guard attempt.isWon else { continue }
+                XCTAssertGreaterThanOrEqual(attempt.moveCount, isRight ? puzzle.winIn : puzzle.winIn + 1, "#\(puzzle.number) \(first)")
             }
         }
     }
 
-    func testAnIllegalMoveCostsNothing() {
+    /// The two games the UI tests play.
+    func testASlowerWinAndALossBothEndThePuzzleOnePlayAtATime() {
+        func play(_ moves: [(Int, Int)]) -> PuzzleAttempt {
+            var attempt = PuzzleAttempt(puzzle: .puzzle(number: 1))
+            for (board, cell) in moves {
+                XCTAssertTrue(attempt.play(Move(board: board, cell: cell)))
+                attempt.playReply()
+            }
+            return attempt
+        }
+        let slower = play([(3, 3), (8, 3), (8, 5)])
+        XCTAssertTrue(slower.isWon)
+        XCTAssertEqual(slower.moveCount, 3)
+        XCTAssertFalse(slower.isBest)
+        XCTAssertEqual(play([(3, 3), (7, 4), (3, 2)]).game.result, .won(.o))
+    }
+
+    func testOAlwaysAnswersTheSameWay() {
+        for puzzle in everyPuzzle.prefix(4) {
+            for move in puzzle.start.legalMoves.prefix(4) {
+                var first = PuzzleAttempt(puzzle: puzzle), second = first
+                first.play(move); first.playReply()
+                second.play(move); second.playReply()
+                XCTAssertEqual(first, second)
+            }
+        }
+    }
+
+    func testMovesOutOfTurnOrOnATakenSquareAreRefused() throws {
         var attempt = PuzzleAttempt(puzzle: .puzzle(number: 1))
-        XCTAssertNil(attempt.play(attempt.puzzle.start.moves[0]))
-        XCTAssertEqual(attempt.wrongTries, 0)
+        XCTAssertFalse(attempt.play(attempt.puzzle.start.moves[0]))
+        attempt.playReply()
+        XCTAssertEqual(attempt.moveCount, 0, "O never moves first")
+        XCTAssertTrue(attempt.play(try XCTUnwrap(attempt.solutionMove)))
+        XCTAssertFalse(attempt.play(attempt.game.legalMoves[0]), "O's move is not the player's to make")
+        XCTAssertEqual(attempt.moveCount, 1)
     }
 
     // MARK: Streaks
 
     func testAStreakGrowsDailyAndEndsAfterAMissedDay() {
         var progress = PuzzleProgress()
-        for day in 10...12 { progress.recordSolved(day) }
+        for day in 10...12 { progress.record(solved(day)) }
         XCTAssertEqual(progress.currentStreak(today: 12), 3)
         XCTAssertEqual(progress.currentStreak(today: 13), 3, "Still alive before today's puzzle is solved")
         XCTAssertEqual(progress.currentStreak(today: 14), 0)
-        progress.recordSolved(14)
+        progress.record(solved(14))
         XCTAssertEqual(progress.currentStreak(today: 14), 1)
         XCTAssertEqual(progress.bestStreak, 3)
         XCTAssertEqual(progress.solvedCount, 4)
     }
 
-    func testWrongTriesStillCountButShowingTheSolutionDoesNot() {
+    func testRestartsAreCountedAndAWinStillCounts() {
         var progress = PuzzleProgress()
-        progress.recordSolved(1)
-        progress.recordWrongTry(on: 2)
-        progress.recordWrongTry(on: 2)
-        XCTAssertEqual(progress.wrongTries(on: 2), 2)
-        progress.recordSolved(2)
+        XCTAssertEqual(progress.tries(on: 2), 1)
+        progress.record(solved(1))
+        var attempt = PuzzleAttempt(puzzle: .puzzle(number: 2))
+        attempt.play(attempt.game.legalMoves[0])
+        progress.record(attempt)
+        XCTAssertEqual(progress.moves(on: 2), attempt.moves)
+        progress.recordRestart(on: 2)
+        XCTAssertEqual(progress.tries(on: 2), 2)
+        XCTAssertEqual(progress.moves(on: 2), [])
+        progress.record(solved(2))
+        XCTAssertEqual(progress.tries(on: 2), 2)
         XCTAssertEqual(progress.currentStreak(today: 2), 2)
+    }
+
+    func testShowingTheSolutionFirstDoesNotCount() {
+        var progress = PuzzleProgress()
+        progress.record(solved(2))
         progress.recordRevealed(3)
-        progress.recordSolved(3)
+        progress.record(solved(3))
         XCTAssertEqual(progress.ending(on: 3), .revealed)
-        XCTAssertEqual(progress.solvedCount, 2)
-        progress.recordSolved(4)
+        XCTAssertEqual(progress.solvedCount, 1)
+        progress.record(solved(4))
         XCTAssertEqual(progress.currentStreak(today: 4), 1)
     }
 
-    func testSolvingTwiceOrTurningTheClockBackChangesNothing() {
+    func testTheFirstWinStandsAndTurningTheClockBackChangesNothing() {
         var progress = PuzzleProgress()
-        progress.recordSolved(5)
+        progress.record(solved(5))
         let after = progress
-        progress.recordSolved(5)
-        progress.recordSolved(4)
-        progress.recordWrongTry(on: 5)
+        progress.record(solved(5))
+        progress.record(solved(4))
+        progress.recordRestart(on: 5)
+        progress.recordRevealed(5)
         XCTAssertEqual(progress, after)
     }
 
-    func testTheSharedLineSaysHowItWentWithoutTheAnswer() {
-        XCTAssertEqual(ShareResult.line(for: .puzzle(number: 12), wrongTries: 0, streak: 5),
-                       "Daily puzzle #12: X to move and win in 2. I got it on my first try. 5 days in a row. Can you?")
-        XCTAssertEqual(ShareResult.line(for: .puzzle(number: 13), wrongTries: 2, streak: 1),
-                       "Daily puzzle #13: X to move and win in 3. I got it in 3 tries. Can you?")
+    func testTheSharedLineSaysTheMovesButNotTheAnswer() {
+        XCTAssertEqual(ShareResult.line(for: .puzzle(number: 12), moves: 2, tries: 1, streak: 5),
+                       "I won daily puzzle #12 in 2 moves. That's 5 days in a row. How many do you need?")
+        XCTAssertEqual(ShareResult.line(for: .puzzle(number: 13), moves: 6, tries: 3, streak: 1),
+                       "I won daily puzzle #13 in 6 moves, on try 3. How many do you need?")
     }
 
-    func testProgressSurvivesSaving() throws {
+    /// Closing the app halfway brings the same game back.
+    func testAGameInProgressSurvivesSaving() throws {
+        var attempt = PuzzleAttempt(puzzle: .puzzle(number: 8))
+        attempt.play(attempt.game.legalMoves[0])
+        attempt.playReply()
         var progress = PuzzleProgress()
-        progress.recordSolved(7)
-        progress.recordWrongTry(on: 8)
-        let saved = try JSONEncoder().encode(progress)
-        XCTAssertEqual(try JSONDecoder().decode(PuzzleProgress.self, from: saved), progress)
+        progress.record(solved(7))
+        progress.recordRestart(on: 8)
+        progress.record(attempt)
+        let restored = try JSONDecoder().decode(PuzzleProgress.self, from: JSONEncoder().encode(progress))
+        XCTAssertEqual(restored, progress)
+        XCTAssertEqual(PuzzleAttempt(puzzle: .puzzle(number: 8), moves: restored.moves(on: 8)), attempt)
     }
 }

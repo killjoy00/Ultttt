@@ -1,7 +1,7 @@
 import Foundation
 
 /// Exhaustive search for a forced win by X. Used to make the daily puzzles, to
-/// check them, and to judge a player's moves, so all three always agree.
+/// check them, and to choose O's defence, so all three always agree.
 struct ForcedWin {
     private static let lines = UltimateGame.lines.map { $0.reduce(0) { $0 | 1 << $1 } }
     private static let hasLine: [Bool] = (0..<512).map { squares in
@@ -37,7 +37,8 @@ struct ForcedWin {
     }
 
     var xWon: Bool { Self.hasLine[xBoards] }
-    var isOver: Bool { xWon || Self.hasLine[oBoards] || closed == 511 }
+    var oWon: Bool { Self.hasLine[oBoards] }
+    var isOver: Bool { xWon || oWon || closed == 511 }
 
     var legalMoves: [Move] {
         var moves: [Move] = []

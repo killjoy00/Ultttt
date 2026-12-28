@@ -9,11 +9,12 @@ public enum ShareResult {
         case online(localMark: Mark)
     }
 
-    /// Goes with a picture of the starting position, so it never gives away the answer.
-    public static func line(for puzzle: DailyPuzzle, wrongTries: Int, streak: Int) -> String {
-        let tries = wrongTries == 0 ? "on my first try" : "in \(wrongTries + 1) tries"
-        let run = streak > 1 ? " \(streak) days in a row." : ""
-        return "Daily puzzle #\(puzzle.number): X to move and win in \(puzzle.winIn). I got it \(tries).\(run) Can you?"
+    /// Goes with a picture of the starting position, so it never gives away the
+    /// answer, or how many moves the quickest win takes.
+    public static func line(for puzzle: DailyPuzzle, moves: Int, tries: Int, streak: Int) -> String {
+        let onTry = tries == 1 ? "" : ", on try \(tries)"
+        let run = streak > 1 ? " That's \(streak) days in a row." : ""
+        return "I won daily puzzle #\(puzzle.number) in \(moves) moves\(onTry).\(run) How many do you need?"
     }
 
     /// Nil until the game is finished.

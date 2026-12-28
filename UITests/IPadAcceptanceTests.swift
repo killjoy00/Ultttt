@@ -208,11 +208,11 @@ final class IPadAcceptanceTests: XCTestCase {
         }
         try app.performAccessibilityAudit(for: [.sufficientElementDescription, .trait])
         rotate(app, landscape: true)
-        play("X", on: "board-6-cell-0", in: app)
-        XCTAssertTrue(app.buttons.matching(identifier: "board-0-cell-2")
+        play("X", on: "board-3-cell-3", in: app)
+        XCTAssertTrue(app.buttons.matching(identifier: "board-3-cell-0")
             .matching(NSPredicate(format: "label CONTAINS ', O'")).firstMatch.waitForExistence(timeout: 5))
         rotate(app, landscape: false)
-        play("X", on: "board-6-cell-2", in: app)
+        play("X", on: "board-8-cell-6", in: app)
         XCTAssertTrue(app.buttons["share-result"].firstMatch.waitForExistence(timeout: 5))
         capture(app, "puzzle-solved")
     }
