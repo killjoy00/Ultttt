@@ -112,7 +112,7 @@ final class IPadAcceptanceTests: XCTestCase {
     }
 
     @MainActor
-    private func openAndCloseEverySheet(_ app: XCUIApplication, name: String) {
+    private func openAndCloseEverySheet(_ app: XCUIApplication, name: String, largeText: Bool = false) {
         for item in ["Interactive tutorial", "Quick rules", "Statistics", "Remove Ads", "Settings"] {
             app.buttons["More options"].firstMatch.tap()
             let entry = app.buttons[item].firstMatch
@@ -123,6 +123,11 @@ final class IPadAcceptanceTests: XCTestCase {
             XCTAssertTrue(close.waitForExistence(timeout: 5), item)
             XCTAssertTrue(close.isHittable, item)
             capture(app, "\(name)-\(item)")
+            if largeText && item == "Quick rules" {
+                // About 20 points at the usual size.
+                XCTAssertGreaterThan(app.staticTexts["Play in a small board"].firstMatch.frame.height, 35,
+                                     "Large text must reach the sheets")
+            }
             close.tap()
             XCTAssertTrue(close.waitForNonExistence(timeout: 5), item)
         }
@@ -131,8 +136,12 @@ final class IPadAcceptanceTests: XCTestCase {
         newGame.tap()
         let start = app.buttons["Start game"].firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["challenge-friend"].firstMatch.isHittable, "Not cut off by the sheet")
         capture(app, "\(name)-New game")
+        let challenge = app.buttons["challenge-friend"].firstMatch
+        if largeText {
+            for _ in 0..<4 where !challenge.isHittable { app.swipeUp() }
+        }
+        XCTAssertTrue(challenge.isHittable, "Not cut off by the sheet")
         app.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(start.waitForNonExistence(timeout: 5))
     }
@@ -143,11 +152,20 @@ final class IPadAcceptanceTests: XCTestCase {
     }
 
     @MainActor
+    func testEverySheetInLandscapeDark() {
+        let app = launch(["-UltimateQADark"])
+        rotate(app, landscape: true)
+        openAndCloseEverySheet(app, name: "dark")
+    }
+
+    /// Sheets follow the system's text size, not the one the QA host sets.
+    @MainActor
     func testEverySheetInLandscapeDarkWithLargeText() {
-        let app = launch(["-UltimateQADark", "-UltimateQALargeText"])
+        let app = launch(["-UltimateQADark", "-UltimateQALargeText",
+                          "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"])
         rotate(app, landscape: true)
         capture(app, "dark-large-text-board")
-        openAndCloseEverySheet(app, name: "dark-large-text")
+        openAndCloseEverySheet(app, name: "dark-large-text", largeText: true)
     }
 
     @MainActor

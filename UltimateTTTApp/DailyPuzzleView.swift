@@ -4,6 +4,7 @@ import UltimateTTTCore
 /// Uses the game's own board and layout. No ads appear here.
 struct DailyPuzzleView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
     @ObservedObject var puzzles: DailyPuzzleStore
     @State private var confirmingSolution = false
 
@@ -123,12 +124,20 @@ struct DailyPuzzleView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(message.title)
                     .font(.system(.title3, design: .rounded, weight: .bold))
-                Text(message.detail)
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(GameStyle.muted)
-                    // Two lines are always reserved, so the board never jumps.
-                    .lineLimit(2, reservesSpace: true)
-                    .minimumScaleFactor(0.7)
+                Group {
+                    if textSize.isAccessibilitySize {
+                        // Very large text needs more lines, and must not be cut off.
+                        Text(message.detail)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        // Two lines are always reserved, so the board never jumps.
+                        Text(message.detail)
+                            .lineLimit(2, reservesSpace: true)
+                            .minimumScaleFactor(0.7)
+                    }
+                }
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(GameStyle.muted)
             }
             Spacer(minLength: 0)
         }
@@ -198,6 +207,8 @@ struct DailyPuzzleView: View {
                 .font(.caption.weight(.medium))
                 .foregroundStyle(GameStyle.muted)
                 .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)

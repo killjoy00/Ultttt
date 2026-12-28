@@ -6,7 +6,9 @@ final class GameplayAcceptanceTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-UltimateGameplayQA"] +
             (dark ? ["-UltimateQADark"] : []) +
-            (largeText ? ["-UltimateQALargeText"] : []) +
+            // The second pair sets the system's own text size, which sheets follow too.
+            (largeText ? ["-UltimateQALargeText", "-UIPreferredContentSizeCategoryName",
+                          "UICTContentSizeCategoryAccessibilityXL"] : []) +
             (resume ? ["-UltimateQAResume"] : []) + extra
         app.launch()
         return app
@@ -267,12 +269,16 @@ final class GameplayAcceptanceTests: XCTestCase {
         let app = launch(dark: true, largeText: true, extra: ["-UltimateQAPuzzleStreak"])
         let status = openPuzzle(app)
         capture(app, "Puzzle-dark-large-text")
+        // About 75 points at the usual size.
+        let goal = app.descendants(matching: .any)["puzzle-goal"].firstMatch
+        XCTAssertGreaterThan(goal.frame.height, 150, "Large text must reach the puzzle screen")
         for attempt in 1...3 {
             XCTAssertFalse(app.buttons["puzzle-show-solution"].exists, "Too early after \(attempt - 1) tries")
             let wrong = cell(app, 0, 4)
             for _ in 0..<5 where !wrong.isHittable { app.swipeUp() }
             wrong.tap()
             waitFor("Not that one", in: status)
+            if attempt == 1 { capture(app, "Puzzle-mistake-large-text") }
             let takeBack = app.buttons["puzzle-take-back"].firstMatch
             reveal(takeBack, in: app)
             takeBack.tap()
