@@ -328,7 +328,7 @@ struct TutorialSheet: View {
                                 .tracking(1.5)
                         }
                         .foregroundStyle(board == 4 ? GameStyle.muted : GameStyle.x)
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .aspectRatio(1, contentMode: .fit)
                         .background(board == 4 ? GameStyle.cell : GameStyle.tile,
                                     in: RoundedRectangle(cornerRadius: 14, style: .continuous))

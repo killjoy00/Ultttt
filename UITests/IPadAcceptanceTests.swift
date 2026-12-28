@@ -183,7 +183,13 @@ final class IPadAcceptanceTests: XCTestCase {
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(share.waitForExistence(timeout: 5))
         share.tap()
-        XCTAssertTrue(app.otherElements["ActivityListView"].firstMatch.waitForExistence(timeout: 15))
+        let popover = app.otherElements["ActivityListView"].firstMatch
+        if !popover.waitForExistence(timeout: 15) {
+            // Once, the button lit up and nothing opened. Say whether tapping again works.
+            capture(app, "missing-share-popover")
+            share.tap()
+            return XCTFail("The share popover never opened. A second tap worked: \(popover.waitForExistence(timeout: 15))")
+        }
         // The popover opens empty and fills in, so wait for one of its actions.
         let copy = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Copy'")).firstMatch
         let filled = copy.waitForExistence(timeout: 20)
