@@ -238,7 +238,7 @@ final class GameCenterManager: NSObject, ObservableObject {
                     try await match.endMatchInTurn(withMatch: updated)
                 } else {
                     let opponent = match.participants[1 - ourIndex]
-                    match.message = "Your turn in Ultimate Tic Tac Toe!"
+                    match.message = "Your turn in \(GameTitle.full)!"
                     try await match.endTurn(
                         withNextParticipants: [opponent],
                         turnTimeout: GKTurnTimeoutDefault,
@@ -277,7 +277,7 @@ final class GameCenterManager: NSObject, ObservableObject {
         request.minPlayers = 2
         request.maxPlayers = 2
         if entry == .inviteFriend {
-            request.inviteMessage = "Play me at Ultimate Tic Tac Toe!"
+            request.inviteMessage = "Play me at \(GameTitle.full)!"
         }
         let controller = GKTurnBasedMatchmakerViewController(matchRequest: request)
         if entry == .inviteFriend {

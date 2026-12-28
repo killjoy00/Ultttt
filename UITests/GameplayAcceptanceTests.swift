@@ -115,6 +115,49 @@ final class GameplayAcceptanceTests: XCTestCase {
         }
     }
 
+    /// UK players know the game as noughts and crosses, and spell it "centre".
+    func testUKWording() {
+        continueAfterFailure = false
+        func launchUK(_ scene: String) -> XCUIApplication {
+            let app = XCUIApplication()
+            app.launchArguments = ["-UltimateStoreScreenshot", scene,
+                                   "-AppleLanguages", "(en-GB)", "-AppleLocale", "en_GB"]
+            app.launch()
+            return app
+        }
+        func text(_ app: XCUIApplication, containing words: String) -> XCUIElement {
+            app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+        }
+
+        let share = launchUK("sharecard")
+        let card = share.images["share-card-image"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        XCTAssertTrue(card.label.contains("at Ultimate Noughts & Crosses in"), card.label)
+        capture(share, "UK-share-image")
+        share.terminate()
+
+        let app = launchUK("tutorial")
+        XCTAssertTrue(text(app, containing: "It's noughts and crosses with a twist").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["ULTIMATE NOUGHTS & CROSSES"].exists)
+        capture(app, "UK-tutorial")
+        app.buttons["tutorial-primary"].firstMatch.tap()
+        // The old page's sample board has the same squares until it slides away.
+        XCTAssertTrue(text(app, containing: "An illustrated").waitForNonExistence(timeout: 5))
+        let center = app.buttons["board-4-cell-4"].firstMatch
+        XCTAssertTrue(center.waitForExistence(timeout: 5))
+        reveal(center, in: app)
+        center.tap() // Sends O to the center board.
+        XCTAssertTrue(text(app, containing: "O must play in the centre board").waitForExistence(timeout: 5))
+        capture(app, "UK-tutorial-next-board")
+        let reply = app.buttons["board-4-cell-0"].firstMatch
+        XCTAssertTrue(reply.waitForExistence(timeout: 5))
+        reveal(reply, in: app)
+        reply.tap()
+        XCTAssertTrue(text(app, containing: "the centre board has already been won").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["CENTRE BOARD IS ALREADY WON"].waitForExistence(timeout: 5))
+        capture(app, "UK-tutorial-free-turn")
+    }
+
     func testChallengeAFriendIsEasyToFind() {
         continueAfterFailure = false
         let app = launch()

@@ -3,6 +3,11 @@ import SwiftUI
 import UniformTypeIdentifiers
 import UltimateTTTCore
 
+/// The game's name in the player's own English, matching the App Store there.
+enum GameTitle {
+    static let full = String(localized: "Ultimate Tic Tac Toe")
+}
+
 /// The picture that gets shared: the player's real final board, drawn by the
 /// same board view the game uses.
 struct ShareCard: View {
@@ -11,7 +16,7 @@ struct ShareCard: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Text("Ultimate Tic Tac Toe")
+            Text(verbatim: GameTitle.full)
                 .font(.system(size: 25, weight: .bold, design: .rounded))
                 .foregroundStyle(GameStyle.text)
             UltimateBoardView(game: game, canInteract: false) { _, _ in }
@@ -57,7 +62,7 @@ struct SharedResult: Transferable {
 
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .png) { try await $0.png() }
-            .suggestedFileName("Ultimate Tic Tac Toe.png")
+            .suggestedFileName("\(GameTitle.full).png")
     }
 }
 
@@ -70,7 +75,7 @@ struct ShareResultButton: View {
         let result = SharedResult(game: game, headline: headline, colorScheme: colorScheme)
         ShareLink(
             item: result,
-            subject: Text("Ultimate Tic Tac Toe"),
+            subject: Text(verbatim: GameTitle.full),
             message: Text(verbatim: "\(headline)\n\(AppStoreLinks.ultimateTicTacToe.absoluteString)"),
             preview: SharePreview(headline, image: result)
         ) {

@@ -116,6 +116,7 @@ struct DailyPuzzleView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(message.title)
                     .font(.system(.title3, design: .rounded, weight: .bold))
+                    .fixedSize(horizontal: false, vertical: true)
                 Group {
                     if textSize.isAccessibilitySize {
                         // Very large text needs more lines, and must not be cut off.

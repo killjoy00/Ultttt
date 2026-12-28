@@ -17,9 +17,11 @@ public enum ShareResult {
         return "I won daily puzzle #\(puzzle.number) in \(moves) moves\(onTry).\(run) How many do you need?"
     }
 
-    /// Nil until the game is finished.
-    public static func line(for game: UltimateGame, mode: Mode) -> String? {
-        let title = "Ultimate Tic Tac Toe"
+    /// Nil until the game is finished. The app passes the name the player knows
+    /// the game by, which differs in the UK.
+    public static func line(
+        for game: UltimateGame, mode: Mode, title: String = "Ultimate Tic Tac Toe"
+    ) -> String? {
         let moves = "\(game.moves.count) moves"
         switch (game.result, mode) {
         case (.ongoing, _):
