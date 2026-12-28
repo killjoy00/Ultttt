@@ -99,7 +99,6 @@ struct TutorialSheet: View {
         .onChange(of: stage) { _, _ in
             titleIsFocused = true
         }
-        .accessibilityIdentifier("tutorial-screen")
     }
 
     private var header: some View {

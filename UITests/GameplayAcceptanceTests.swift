@@ -141,17 +141,20 @@ final class GameplayAcceptanceTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["ULTIMATE NOUGHTS & CROSSES"].exists)
         capture(app, "UK-tutorial")
         app.buttons["tutorial-primary"].firstMatch.tap()
-        for square in [4, 0] { // X's center square sends O to the center board.
-            let next = cell(app, 4, square)
-            XCTAssertTrue(next.waitForExistence(timeout: 5))
-            reveal(next, in: app)
-            next.tap()
-            if square == 4 {
-                XCTAssertTrue(text(app, containing: "O must play in the centre board").waitForExistence(timeout: 5))
-            }
-        }
+        // The old page's sample board has the same squares until it slides away.
+        XCTAssertTrue(text(app, containing: "An illustrated").waitForNonExistence(timeout: 5))
+        let center = app.buttons["board-4-cell-4"].firstMatch
+        XCTAssertTrue(center.waitForExistence(timeout: 5))
+        reveal(center, in: app)
+        center.tap() // Sends O to the center board.
+        XCTAssertTrue(text(app, containing: "O must play in the centre board").waitForExistence(timeout: 5))
+        capture(app, "UK-tutorial-next-board")
+        let reply = app.buttons["board-4-cell-0"].firstMatch
+        XCTAssertTrue(reply.waitForExistence(timeout: 5))
+        reveal(reply, in: app)
+        reply.tap()
         XCTAssertTrue(text(app, containing: "the centre board has already been won").waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["CENTRE BOARD IS ALREADY WON"].exists)
+        XCTAssertTrue(app.staticTexts["CENTRE BOARD IS ALREADY WON"].waitForExistence(timeout: 5))
         capture(app, "UK-tutorial-free-turn")
     }
 
