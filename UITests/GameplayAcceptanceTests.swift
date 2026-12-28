@@ -102,21 +102,6 @@ final class GameplayAcceptanceTests: XCTestCase {
         }
     }
 
-    func testShareImageShowsTheFinalBoard() {
-        continueAfterFailure = false
-        for dark in [false, true] {
-            let app = XCUIApplication()
-            app.launchArguments = ["-UltimateStoreScreenshot", "sharecard"] +
-                (dark ? ["-UltimateScreenshotDark"] : [])
-            app.launch()
-            let card = app.images["share-card-image"].firstMatch
-            XCTAssertTrue(card.waitForExistence(timeout: 10))
-            XCTAssertLessThan(card.frame.height, card.frame.width / 2, "It must stay small in a chat")
-            capture(app, dark ? "Share-image-dark" : "Share-image-light")
-            app.terminate()
-        }
-    }
-
     /// UK players know the game as noughts and crosses, and spell it "centre".
     func testUKWording() {
         continueAfterFailure = false
@@ -130,13 +115,6 @@ final class GameplayAcceptanceTests: XCTestCase {
         func text(_ app: XCUIApplication, containing words: String) -> XCUIElement {
             app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
         }
-
-        let share = launchUK("sharecard")
-        let card = share.images["share-card-image"].firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 10))
-        XCTAssertTrue(card.label.hasPrefix("Ultimate Noughts & Crosses."), card.label)
-        capture(share, "UK-share-image")
-        share.terminate()
 
         let app = launchUK("tutorial")
         XCTAssertTrue(text(app, containing: "It's noughts and crosses with a twist").waitForExistence(timeout: 10))

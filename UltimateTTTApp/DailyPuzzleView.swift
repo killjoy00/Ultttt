@@ -145,10 +145,7 @@ struct DailyPuzzleView: View {
     @ViewBuilder
     private var actions: some View {
         if let score = puzzles.score, !puzzles.isBusy {
-            ShareResultButton(
-                game: puzzles.puzzle.start,
-                headline: ShareResult.line(for: puzzles.puzzle, moves: score)
-            )
+            ShareResultButton(line: ShareResult.line(for: puzzles.puzzle, moves: score))
         }
         if puzzles.canStartAgain {
             let isOver = puzzles.attempt.isFinished

@@ -2,7 +2,6 @@ import Foundation
 import UltimateTTTCore
 
 enum AppStoreLinks {
-    static let ultimateTicTacToe = URL(string: "https://apps.apple.com/app/id6835609349")!
     static let writeReview = URL(string: "https://apps.apple.com/app/id6835609349?action=write-review")!
 }
 

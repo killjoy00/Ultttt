@@ -600,7 +600,7 @@ struct ContentView: View {
     @ViewBuilder
     private var finishedGameActions: some View {
         if let shareHeadline {
-            ShareResultButton(game: displayedGame, headline: shareHeadline)
+            ShareResultButton(line: shareHeadline)
         }
         Button { showingReplay = true } label: {
             Label("Watch replay", systemImage: "play.rectangle")
