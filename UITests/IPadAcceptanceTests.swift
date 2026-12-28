@@ -191,6 +191,45 @@ final class IPadAcceptanceTests: XCTestCase {
         XCTAssertTrue(filled, "The share popover stayed empty")
     }
 
+    // TEMPORARY experiment, removed before merge: how often is a tap lost, and
+    // does the scroll view matter? Alternates between the two on one machine.
+    @MainActor
+    func testCountLostTaps() {
+        continueAfterFailure = true
+        var tally: [String: (taps: Int, lost: Int)] = [:]
+        func attempt(_ name: String, _ app: XCUIApplication, tap: XCUIElement, expect: XCUIElement) -> Bool {
+            tally[name, default: (0, 0)].taps += 1
+            tap.tap()
+            if expect.waitForExistence(timeout: 10) { return true }
+            tally[name, default: (0, 0)].lost += 1
+            capture(app, "lost-\(name)")
+            tap.tap()
+            let again = expect.waitForExistence(timeout: 10)
+            XCTFail("LOST \(name); second tap worked: \(again)")
+            return again
+        }
+        let end = Date().addingTimeInterval(24 * 60)
+        var round = 0
+        while Date() < end {
+            let still = !round.isMultiple(of: 2)
+            let kind = still ? "noscroll" : "scroll"
+            let app = launch(["-UltimateQANearWinEasy"] + (still ? ["-UltimateQANoScroll"] : []))
+            rotate(app, landscape: true)
+            let share = app.buttons["share-result"].firstMatch
+            let replay = app.navigationBars["Game replay"]
+            let panel = app.otherElements["ActivityListView"].firstMatch
+            if attempt("\(kind)-move", app, tap: app.buttons["board-6-cell-6"].firstMatch, expect: share),
+               attempt("\(kind)-replay", app, tap: app.buttons["watch-replay"].firstMatch, expect: replay) {
+                app.buttons["Done"].firstMatch.tap()
+                _ = replay.waitForNonExistence(timeout: 5)
+                _ = attempt("\(kind)-share", app, tap: share, expect: panel)
+            }
+            round += 1
+            let summary = tally.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value.lost)/\($0.value.taps)" }
+            XCTContext.runActivity(named: "TALLY " + summary.joined(separator: ", ")) { _ in }
+        }
+    }
+
     @MainActor
     func testDailyPuzzleInBothOrientations() throws {
         let app = launch()

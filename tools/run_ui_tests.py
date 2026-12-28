@@ -35,8 +35,8 @@ def main(name, seconds, *tests):
                "-destination", "platform=iOS Simulator,id=" + os.environ["UDID"],
                "-derivedDataPath", os.environ["DERIVED_DATA"], "-resultBundlePath", bundle,
                "-parallel-testing-enabled", "NO", "-collect-test-diagnostics", "never",
-               "-test-timeouts-enabled", "YES", "-default-test-execution-time-allowance", "240",
-               "-maximum-test-execution-time-allowance", "240",
+               "-test-timeouts-enabled", "YES", "-default-test-execution-time-allowance", "1800",
+               "-maximum-test-execution-time-allowance", "1800",
                *("-only-testing:UltimateTTTUITests/" + t for t in tests), "CODE_SIGNING_ALLOWED=NO"]
     start, last_report, problem, paused = time.time(), 0, None, set()
     run = subprocess.Popen(command, start_new_session=True)
