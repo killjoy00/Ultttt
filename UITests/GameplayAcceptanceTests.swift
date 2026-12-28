@@ -80,6 +80,11 @@ final class GameplayAcceptanceTests: XCTestCase {
         XCTAssertTrue(sheet.waitForExistence(timeout: 15))
         Thread.sleep(forTimeInterval: 4) // Its icons and preview load after it opens.
         capture(app, "Share-sheet")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Copy'")).firstMatch
+            .waitForExistence(timeout: 10), "The share sheet has no Copy action")
+        XCTAssertTrue(app.descendants(matching: .any).matching(
+            NSPredicate(format: "label BEGINSWITH 'I beat the Easy computer in'")).firstMatch.exists,
+                      "The top of the sheet must show the sentence")
     }
 
     /// The App Store scenes, captured from the running app.

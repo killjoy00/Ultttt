@@ -194,7 +194,10 @@ final class IPadAcceptanceTests: XCTestCase {
         let copy = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Copy'")).firstMatch
         let filled = copy.waitForExistence(timeout: 20)
         capture(app, "share-popover")
-        XCTAssertTrue(filled, "The share popover stayed empty")
+        XCTAssertTrue(filled, "The share popover has no Copy action")
+        XCTAssertTrue(app.descendants(matching: .any).matching(
+            NSPredicate(format: "label BEGINSWITH 'I beat the Easy computer in'")).firstMatch.exists,
+                      "The top of the popover must show the sentence")
     }
 
     @MainActor
