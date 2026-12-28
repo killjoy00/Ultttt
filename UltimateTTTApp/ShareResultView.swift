@@ -17,7 +17,9 @@ struct ShareResultButton: View {
     var body: some View {
         ShareLink(
             item: ShareResult.message(line: line, link: Self.link),
-            subject: Text(verbatim: GameTitle.full)
+            subject: Text(verbatim: GameTitle.full),
+            // Only for the top of the share sheet, which is blank for plain text.
+            preview: SharePreview(Text(verbatim: line), icon: Image("ShareIcon"))
         ) {
             Label("Share result", systemImage: "square.and.arrow.up")
                 .font(.subheadline.weight(.semibold))
