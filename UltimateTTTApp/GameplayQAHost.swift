@@ -10,6 +10,7 @@ private final class GameplayQAFixture: ObservableObject {
     let session: GameSession
     let statistics: GameStatisticsStore
     let engagement: EngagementStore
+    let puzzles: DailyPuzzleStore
 
     init(resume: Bool) {
         let suite = "com.killjoy00.ultttt.gameplay-qa"
@@ -28,6 +29,7 @@ private final class GameplayQAFixture: ObservableObject {
         }
         statistics = GameStatisticsStore(storage: storage)
         engagement = EngagementStore(storage: storage)
+        puzzles = .staged(storage: storage, solvedDaysBefore: arguments.contains("-UltimateQAPuzzleStreak") ? 2 : 0)
         if arguments.contains("-UltimateQAFourFinishedGames") {
             for _ in 0..<4 {
                 statistics.recordSolo(id: UUID(), result: .won(.o), difficulty: .medium, moves: 40)
@@ -78,7 +80,8 @@ struct GameplayQAHost: View {
 
     var body: some View {
         ContentView(session: fixture.session, gameCenter: gameCenter, purchases: purchases,
-                    ads: ads, statistics: fixture.statistics, engagement: fixture.engagement)
+                    ads: ads, statistics: fixture.statistics, engagement: fixture.engagement,
+                    puzzles: fixture.puzzles)
             .preferredColorScheme(arguments.contains("-UltimateQADark") ? .dark : .light)
             .environment(\.dynamicTypeSize,
                          arguments.contains("-UltimateQALargeText") ? .accessibility3 : .large)

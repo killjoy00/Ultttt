@@ -14,6 +14,7 @@ struct UltimateTTTApp: App {
     @StateObject private var ads = AdManager()
     @StateObject private var statistics = GameStatisticsStore()
     @StateObject private var engagement = EngagementStore()
+    @StateObject private var puzzles = DailyPuzzleStore()
     @AppStorage(AppearancePreference.storageKey) private var appearance = AppearancePreference.system.rawValue
     @AppStorage("ultttt.first-launch-tutorial.acknowledged.v1")
     private var hasChosenOnboarding = false
@@ -45,7 +46,8 @@ struct UltimateTTTApp: App {
                 purchases: purchases,
                 ads: ads,
                 statistics: statistics,
-                engagement: engagement
+                engagement: engagement,
+                puzzles: puzzles
             )
             .preferredColorScheme(AppearancePreference(rawValue: appearance)?.colorScheme)
             .fullScreenCover(isPresented: $showingFirstLaunchTutorial) {
@@ -113,7 +115,7 @@ struct UltimateTTTApp: App {
               args.indices.contains(index + 1) else { return nil }
         let option = args[index + 1]
         return ["board", "contrast", "setup", "tutorial", "statistics", "settings", "iap", "sharecard",
-                "nearwin", "computer", "online"].contains(option)
+                "nearwin", "computer", "online", "puzzle"].contains(option)
             ? option : nil
     }
     #endif

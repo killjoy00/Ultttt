@@ -46,8 +46,14 @@ final class IPadAcceptanceTests: XCTestCase {
 
     @MainActor
     private func boardFrame(_ app: XCUIApplication) -> CGRect {
-        app.buttons["board-0-cell-0"].firstMatch.frame
-            .union(app.buttons["board-8-cell-8"].firstMatch.frame)
+        square(app, "board-0-cell-0").frame.union(square(app, "board-8-cell-8").frame)
+    }
+
+    /// The last match is on top when a puzzle covers the game's board.
+    @MainActor
+    private func square(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        let matches = app.buttons.matching(identifier: id)
+        return matches.allElementsBoundByIndex.last ?? matches.firstMatch
     }
 
     @MainActor
@@ -79,13 +85,13 @@ final class IPadAcceptanceTests: XCTestCase {
     /// tap fails with a picture, and says whether tapping again works.
     @MainActor
     private func play(_ mark: String, on cell: String, in app: XCUIApplication) {
-        let square = app.buttons.matching(identifier: cell)
+        let played = app.buttons.matching(identifier: cell)
             .matching(NSPredicate(format: "label CONTAINS %@", ", " + mark)).firstMatch
-        app.buttons[cell].firstMatch.tap()
-        guard !square.waitForExistence(timeout: 5) else { return }
+        square(app, cell).tap()
+        guard !played.waitForExistence(timeout: 5) else { return }
         capture(app, "missing-\(mark)-\(cell)")
-        app.buttons[cell].firstMatch.tap()
-        XCTFail("\(mark) never appeared on \(cell). A second tap worked: \(square.waitForExistence(timeout: 5))")
+        square(app, cell).tap()
+        XCTFail("\(mark) never appeared on \(cell). A second tap worked: \(played.waitForExistence(timeout: 5))")
     }
 
     @MainActor
@@ -106,7 +112,7 @@ final class IPadAcceptanceTests: XCTestCase {
     }
 
     @MainActor
-    private func openAndCloseEverySheet(_ app: XCUIApplication, name: String) {
+    private func openAndCloseEverySheet(_ app: XCUIApplication, name: String, largeText: Bool = false) {
         for item in ["Interactive tutorial", "Quick rules", "Statistics", "Remove Ads", "Settings"] {
             app.buttons["More options"].firstMatch.tap()
             let entry = app.buttons[item].firstMatch
@@ -117,6 +123,11 @@ final class IPadAcceptanceTests: XCTestCase {
             XCTAssertTrue(close.waitForExistence(timeout: 5), item)
             XCTAssertTrue(close.isHittable, item)
             capture(app, "\(name)-\(item)")
+            if largeText && item == "Quick rules" {
+                // About 20 points at the usual size.
+                XCTAssertGreaterThan(app.staticTexts["Play in a small board"].firstMatch.frame.height, 35,
+                                     "Large text must reach the sheets")
+            }
             close.tap()
             XCTAssertTrue(close.waitForNonExistence(timeout: 5), item)
         }
@@ -125,8 +136,12 @@ final class IPadAcceptanceTests: XCTestCase {
         newGame.tap()
         let start = app.buttons["Start game"].firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["challenge-friend"].firstMatch.isHittable, "Not cut off by the sheet")
         capture(app, "\(name)-New game")
+        let challenge = app.buttons["challenge-friend"].firstMatch
+        if largeText {
+            for _ in 0..<4 where !challenge.isHittable { app.swipeUp() }
+        }
+        XCTAssertTrue(challenge.isHittable, "Not cut off by the sheet")
         app.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(start.waitForNonExistence(timeout: 5))
     }
@@ -137,11 +152,20 @@ final class IPadAcceptanceTests: XCTestCase {
     }
 
     @MainActor
+    func testEverySheetInLandscapeDark() {
+        let app = launch(["-UltimateQADark"])
+        rotate(app, landscape: true)
+        openAndCloseEverySheet(app, name: "dark")
+    }
+
+    /// Sheets follow the system's text size, not the one the QA host sets.
+    @MainActor
     func testEverySheetInLandscapeDarkWithLargeText() {
-        let app = launch(["-UltimateQADark", "-UltimateQALargeText"])
+        let app = launch(["-UltimateQADark", "-UltimateQALargeText",
+                          "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"])
         rotate(app, landscape: true)
         capture(app, "dark-large-text-board")
-        openAndCloseEverySheet(app, name: "dark-large-text")
+        openAndCloseEverySheet(app, name: "dark-large-text", largeText: true)
     }
 
     @MainActor
@@ -165,6 +189,32 @@ final class IPadAcceptanceTests: XCTestCase {
         let filled = copy.waitForExistence(timeout: 20)
         capture(app, "share-popover")
         XCTAssertTrue(filled, "The share popover stayed empty")
+    }
+
+    @MainActor
+    func testDailyPuzzleInBothOrientations() throws {
+        let app = launch()
+        app.buttons["daily-puzzle"].firstMatch.tap()
+        let status = app.descendants(matching: .any)["puzzle-status"].firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: 10))
+        for landscape in [false, true, false] {
+            rotate(app, landscape: landscape)
+            let board = boardFrame(app)
+            capture(app, "puzzle")
+            XCTAssertTrue(app.frame.contains(board), "Whole board on screen")
+            XCTAssertGreaterThanOrEqual(board.width, 500)
+            XCTAssertTrue(status.isHittable)
+            XCTAssertTrue(app.frame.contains(app.descendants(matching: .any)["puzzle-streak"].firstMatch.frame))
+        }
+        try app.performAccessibilityAudit(for: [.sufficientElementDescription, .trait])
+        rotate(app, landscape: true)
+        play("X", on: "board-3-cell-3", in: app)
+        XCTAssertTrue(app.buttons.matching(identifier: "board-3-cell-0")
+            .matching(NSPredicate(format: "label CONTAINS ', O'")).firstMatch.waitForExistence(timeout: 5))
+        rotate(app, landscape: false)
+        play("X", on: "board-8-cell-6", in: app)
+        XCTAssertTrue(app.buttons["share-result"].firstMatch.waitForExistence(timeout: 5))
+        capture(app, "puzzle-solved")
     }
 
     /// What VoiceOver depends on: every element found, described and reachable.
