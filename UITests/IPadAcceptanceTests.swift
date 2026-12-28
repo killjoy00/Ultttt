@@ -46,8 +46,14 @@ final class IPadAcceptanceTests: XCTestCase {
 
     @MainActor
     private func boardFrame(_ app: XCUIApplication) -> CGRect {
-        app.buttons["board-0-cell-0"].firstMatch.frame
-            .union(app.buttons["board-8-cell-8"].firstMatch.frame)
+        square(app, "board-0-cell-0").frame.union(square(app, "board-8-cell-8").frame)
+    }
+
+    /// The last match is on top when a puzzle covers the game's board.
+    @MainActor
+    private func square(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        let matches = app.buttons.matching(identifier: id)
+        return matches.allElementsBoundByIndex.last ?? matches.firstMatch
     }
 
     @MainActor
@@ -79,13 +85,13 @@ final class IPadAcceptanceTests: XCTestCase {
     /// tap fails with a picture, and says whether tapping again works.
     @MainActor
     private func play(_ mark: String, on cell: String, in app: XCUIApplication) {
-        let square = app.buttons.matching(identifier: cell)
+        let played = app.buttons.matching(identifier: cell)
             .matching(NSPredicate(format: "label CONTAINS %@", ", " + mark)).firstMatch
-        app.buttons[cell].firstMatch.tap()
-        guard !square.waitForExistence(timeout: 5) else { return }
+        square(app, cell).tap()
+        guard !played.waitForExistence(timeout: 5) else { return }
         capture(app, "missing-\(mark)-\(cell)")
-        app.buttons[cell].firstMatch.tap()
-        XCTFail("\(mark) never appeared on \(cell). A second tap worked: \(square.waitForExistence(timeout: 5))")
+        square(app, cell).tap()
+        XCTFail("\(mark) never appeared on \(cell). A second tap worked: \(played.waitForExistence(timeout: 5))")
     }
 
     @MainActor

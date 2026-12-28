@@ -177,6 +177,9 @@ struct ContentView: View {
                     }
                 }
         }
+        // The covered board stays in the accessibility tree otherwise, with the
+        // same squares as the puzzle's own board.
+        .accessibilityHidden(showingPuzzle)
         .scrollIndicators(.hidden)
         .background(GameStyle.background.ignoresSafeArea())
         .foregroundStyle(GameStyle.text)

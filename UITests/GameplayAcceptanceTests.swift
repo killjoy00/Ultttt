@@ -21,7 +21,9 @@ final class GameplayAcceptanceTests: XCTestCase {
     }
 
     private func cell(_ app: XCUIApplication, _ board: Int, _ square: Int) -> XCUIElement {
-        app.buttons["board-\(board)-cell-\(square)"].firstMatch
+        // The last match is on top when a puzzle covers the game's board.
+        let matches = app.buttons.matching(identifier: "board-\(board)-cell-\(square)")
+        return matches.allElementsBoundByIndex.last ?? matches.firstMatch
     }
 
     private func capture(_ app: XCUIApplication, _ name: String) {
