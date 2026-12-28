@@ -101,7 +101,7 @@ private struct ShareCardPreview: View {
     @State private var image: UIImage?
 
     private var headline: String {
-        ShareResult.line(for: game, mode: .computer(.medium), title: GameTitle.full) ?? ""
+        ShareResult.line(for: game, mode: .computer(.medium)) ?? ""
     }
 
     var body: some View {
@@ -109,7 +109,7 @@ private struct ShareCardPreview: View {
             Color.clear
             if let image {
                 Image(uiImage: image).resizable().scaledToFit()
-                    .accessibilityLabel(headline)
+                    .accessibilityLabel("\(GameTitle.full). \(headline)")
                     .accessibilityIdentifier("share-card-image")
             }
         }

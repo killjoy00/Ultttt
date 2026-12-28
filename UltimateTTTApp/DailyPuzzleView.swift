@@ -53,7 +53,7 @@ struct DailyPuzzleView: View {
             Text("Win in the fewest moves")
                 .font(.system(.title, design: .rounded, weight: .bold))
                 .accessibilityAddTraits(.isHeader)
-            Text("You're X. Your first win is your score.")
+            Text("You're X.")
                 .font(.subheadline)
                 .foregroundStyle(GameStyle.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -83,7 +83,7 @@ struct DailyPuzzleView: View {
         switch attempt.game.result {
         case .won(.x):
             return Message(title: "You won in \(attempt.moveCount) moves!",
-                           detail: (attempt.isBest ? "Nobody can do it in fewer." : "It can be done in \(best).")
+                           detail: (attempt.isBest ? "That's the fewest possible." : "It can be done in \(best).")
                                + " A new puzzle arrives at midnight.",
                            symbol: "checkmark", color: GameStyle.x)
         case .won(.o):
@@ -147,8 +147,7 @@ struct DailyPuzzleView: View {
         if let score = puzzles.score, !puzzles.isBusy {
             ShareResultButton(
                 game: puzzles.puzzle.start,
-                headline: ShareResult.line(for: puzzles.puzzle, moves: score, tries: puzzles.tries,
-                                           streak: puzzles.streak)
+                headline: ShareResult.line(for: puzzles.puzzle, moves: score)
             )
         }
         if puzzles.canStartAgain {

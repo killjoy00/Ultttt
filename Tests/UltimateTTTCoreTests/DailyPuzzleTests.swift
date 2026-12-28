@@ -221,10 +221,8 @@ final class DailyPuzzleTests: XCTestCase {
     }
 
     func testTheSharedLineSaysTheMovesButNotTheAnswer() {
-        XCTAssertEqual(ShareResult.line(for: .puzzle(number: 12), moves: 2, tries: 1, streak: 5),
-                       "I won daily puzzle #12 in 2 moves. That's 5 days in a row. How many do you need?")
-        XCTAssertEqual(ShareResult.line(for: .puzzle(number: 13), moves: 6, tries: 3, streak: 1),
-                       "I won daily puzzle #13 in 6 moves, on try 3. How many do you need?")
+        XCTAssertEqual(ShareResult.line(for: .puzzle(number: 12), moves: 2),
+                       "I won daily puzzle #12 in 2 moves. How many do you need?")
     }
 
     /// Closing the app halfway brings the same game back.

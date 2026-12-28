@@ -39,13 +39,13 @@ final class ShareResultTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(ShareResult.line(for: drawn, mode: .passAndPlay)).hasPrefix("We drew"))
     }
 
-    func testEveryLineUsesTheNameItIsGiven() throws {
-        let title = "Ultimate Noughts & Crosses"
-        let modes: [ShareResult.Mode] = [.computer(.hard), .passAndPlay, .online(localMark: .x), .online(localMark: .o)]
+    /// The picture is small and shows the name above the line.
+    func testEveryLineIsShortAndLeavesOutTheName() throws {
+        let modes: [ShareResult.Mode] = [.computer(.medium), .passAndPlay, .online(localMark: .x), .online(localMark: .o)]
         for game in [won(by: .x), won(by: .o), drawn] {
             for mode in modes {
-                let line = try XCTUnwrap(ShareResult.line(for: game, mode: mode, title: title))
-                XCTAssertTrue(line.contains("at \(title)") || line.contains("of \(title)"), line)
+                let line = try XCTUnwrap(ShareResult.line(for: game, mode: mode))
+                XCTAssertLessThanOrEqual(line.count, 75, line)
                 XCTAssertFalse(line.contains("Tic Tac Toe"), line)
             }
         }

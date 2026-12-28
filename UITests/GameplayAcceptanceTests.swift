@@ -109,7 +109,9 @@ final class GameplayAcceptanceTests: XCTestCase {
             app.launchArguments = ["-UltimateStoreScreenshot", "sharecard"] +
                 (dark ? ["-UltimateScreenshotDark"] : [])
             app.launch()
-            XCTAssertTrue(app.images["share-card-image"].waitForExistence(timeout: 10))
+            let card = app.images["share-card-image"].firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 10))
+            XCTAssertLessThan(card.frame.height, card.frame.width / 2, "It must stay small in a chat")
             capture(app, dark ? "Share-image-dark" : "Share-image-light")
             app.terminate()
         }
@@ -132,7 +134,7 @@ final class GameplayAcceptanceTests: XCTestCase {
         let share = launchUK("sharecard")
         let card = share.images["share-card-image"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 10))
-        XCTAssertTrue(card.label.contains("at Ultimate Noughts & Crosses in"), card.label)
+        XCTAssertTrue(card.label.hasPrefix("Ultimate Noughts & Crosses."), card.label)
         capture(share, "UK-share-image")
         share.terminate()
 
