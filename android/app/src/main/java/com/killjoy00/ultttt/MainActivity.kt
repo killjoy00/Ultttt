@@ -608,7 +608,8 @@ private fun MiniBoard(
                                 Text(
                                     mark.name, fontSize = 22.sp, fontWeight = FontWeight.Black,
                                     color = if (status.isFinished && isDark) Color.White
-                                        else if (mark == Mark.X) DeepTeal else Coral
+                                        else if (mark == Mark.O) Coral
+                                        else if (isDark) Teal else DeepTeal
                                 )
                             }
                         }
