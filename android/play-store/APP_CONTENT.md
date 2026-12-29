@@ -1,9 +1,9 @@
-# Google Play Console policy answers — Ultimate Tic/Tac/Toe (Android offline v1)
+# Google Play Console policy answers — Ultimate Tic Tac Toe (Android offline v1)
 
 **Prepared from the Android source in this repository, November 19, 2026.** These answers are not automatically submitted to Play Console. Verify them against the actual uploaded AAB and Play's current questionnaire before saving any declaration. They must be revisited when online play, ads, purchases, or external SDKs are added.
 
 ## Main store listing
-- App name: **Ultimate Tic/Tac/Toe**
+- App name: **Ultimate Tic Tac Toe: 9 Boards**
 - Language: **English (United States)**
 - App type: **Game**
 - Category: **Board** (subject to current Console options)

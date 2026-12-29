@@ -87,7 +87,7 @@ jobs:
           cat > "$RUNNER_TEMP/play-notes/whatsnew-en-US" <<'NOTES'
           Nine boards. One big win.
 
-          Play Ultimate Tic/Tac/Toe against the computer or a friend on the same device. Choose your next move carefully: each square sends your opponent to another board.
+          Play Ultimate Tic Tac Toe against the computer or a friend on the same device. Choose your next move carefully: each square sends your opponent to another board.
 
           Includes three computer difficulty levels, saved games, undo, replay, and light/dark themes. This update also improves turn highlighting and the app icon.
           NOTES
@@ -100,5 +100,5 @@ jobs:
           releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
           track: production
           status: completed
-          releaseName: Ultimate Tic/Tac/Toe 1.0.1
+          releaseName: Ultimate Tic Tac Toe 1.0.1
           whatsNewDirectory: ${{ runner.temp }}/play-notes

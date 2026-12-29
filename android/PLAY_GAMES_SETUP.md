@@ -22,7 +22,7 @@ a separate secure match backend.
 
 ## Play Console: do these once
 
-1. Open [Google Play Console](https://play.google.com/console/) → **Ultimate Tic/Tac/Toe**.
+1. Open [Google Play Console](https://play.google.com/console/) → **Ultimate Tic Tac Toe**.
    Confirm the Android package is **com.killjoy00.ultttt**.
 2. Go to **Grow users → Play Games Services → Setup and management →
    Configuration**. Set up a Play Games Services project if one is not linked.
