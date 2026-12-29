@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Deterministic Play graphics following tools/generate-app-icon.swift palette/layout.
 
-Generated raster graphics are listing artwork, not screenshots; screenshots must be
-captured from the running Android app. Uses only Pillow.
+The icon and banner are listing artwork. Screenshots are captures of the running Android app
+(capture_screenshots.py) under a short headline, at Google's recommended 1080x1920. Pass the
+capture folder to compose them. Uses only Pillow.
 """
+import json
+import sys
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageStat
 
 OUT = Path(__file__).parent / "generated"
 OUT.mkdir(parents=True, exist_ok=True)
@@ -52,31 +55,73 @@ icon = draw_icon()
 icon.resize((512,512), Image.Resampling.LANCZOS).save(OUT / "play-icon-512.png", optimize=True)
 icon.save(OUT / "play-icon-source-1024.png", optimize=True)
 
-# Google Play feature graphic: 1024x500, RGB (no alpha), minimal text.
-feature = Image.new("RGB", (1024, 500), BG)
-d = ImageDraw.Draw(feature)
-d.rounded_rectangle((20, 20, 1004, 480), radius=46, fill=(18, 34, 49), outline=(43, 68, 80), width=2)
-small_icon = icon.resize((388,388), Image.Resampling.LANCZOS)
-feature.paste(small_icon, (602, 56))
-font_paths = [
-    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
-]
-regular_paths = [
-    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-    "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
-]
-def load_font(paths, size):
-    for path in paths:
+FONTS = ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+         "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf")
+WHITE = (245, 249, 249)
+
+
+def font(size):
+    for path in FONTS:
         if Path(path).exists():
             return ImageFont.truetype(path, size)
-    return ImageFont.load_default()
-bold80 = load_font(font_paths, 68)
-bold42 = load_font(font_paths, 44)
-small = load_font(regular_paths, 29)
-d.text((65, 116), "ULTIMATE", font=bold42, fill=TEAL)
-d.text((65, 194), "Tic/Tac/Toe", font=bold80, fill=(245, 249, 249))
-d.line(((66, 312), (522, 312)), fill=(67, 102, 111), width=3)
-d.text((66, 353), "Nine boards. One big win.", font=small, fill=(215, 231, 233))
-feature.save(OUT / "feature-graphic-1024x500.png", optimize=True)
+    raise SystemExit("No bold font found")
+
+
+def rounded(size, radius):
+    mask = Image.new("L", (size[0] * 2, size[1] * 2), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, size[0] * 2 - 1, size[1] * 2 - 1), radius=radius * 2, fill=255)
+    return mask.resize(size, Image.Resampling.LANCZOS)
+
+
+def background(width, height):
+    image = Image.new("RGB", (width, height))
+    draw = ImageDraw.Draw(image)
+    for y in range(height):
+        t = y / (height - 1)
+        draw.line((0, y, width, y), fill=(round(20 - 9 * t), round(58 - 38 * t), round(74 - 42 * t)))
+    return image
+
+
+def feature_graphic():
+    """1024x500, no alpha. The board is the icon's own board without the icon's outer edge."""
+    image = background(1024, 500)
+    board = icon.crop((118, 118, 907, 907)).resize((408, 408), Image.Resampling.LANCZOS)
+    image.paste(board, (566, 46), rounded(board.size, 40))
+    draw = ImageDraw.Draw(image)
+    draw.text((56, 92), "ULTIMATE", font=font(48), fill=TEAL)
+    draw.text((54, 154), "Tic Tac Toe", font=font(76), fill=WHITE)
+    draw.line(((58, 268), (500, 268)), fill=(74, 118, 128), width=3)
+    draw.text((56, 296), "Nine boards.", font=font(38), fill=CORAL)
+    draw.text((56, 348), "One big win.", font=font(38), fill=CORAL)
+    return image
+
+
+def store_picture(capture, title):
+    """Headline in the top fifth, then the untouched capture, running off the bottom edge."""
+    if capture.size != (1080, 2400):
+        raise SystemExit(f"Unexpected capture size {capture.size}")
+    if ImageStat.Stat(capture.convert("L").resize((80, 160))).stddev[0] < 8:
+        raise SystemExit("Blank capture")
+    image = background(1080, 1920)
+    draw = ImageDraw.Draw(image)
+    for row, text in enumerate(title.split("\n")):
+        draw.text((540, 56 + row * 104), text, font=font(82), fill=TEAL if row else WHITE, anchor="mt")
+    width, top = 924, 300
+    app = capture.convert("RGB").resize((width, round(2400 * width / 1080)), Image.Resampling.LANCZOS)
+    x = (1080 - width) // 2
+    draw.rounded_rectangle((x - 9, top - 9, x + width + 8, 2400), radius=57, fill=(74, 118, 128))
+    image.paste(app, (x, top), rounded(app.size, 48))
+    return image
+
+
+feature_graphic().save(OUT / "feature-graphic-1024x500.png", optimize=True)
+if len(sys.argv) > 1:
+    seen = set()
+    for index, item in enumerate(json.loads(Path(__file__).with_name("listing_pictures.json").read_text()), 1):
+        with Image.open(Path(sys.argv[1], item["scene"] + ".png")) as capture:
+            raw = capture.convert("RGB")
+        if raw.tobytes() in seen:
+            raise SystemExit("Two captures are identical: " + item["scene"])
+        seen.add(raw.tobytes())
+        store_picture(raw, item["title"]).save(OUT / f"play-{index:02d}-{item['scene']}.png", optimize=True)
 print("Generated", sorted(p.name for p in OUT.glob("*.png")))
