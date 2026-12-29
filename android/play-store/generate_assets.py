@@ -106,7 +106,7 @@ def store_picture(capture, title):
     draw = ImageDraw.Draw(image)
     for row, text in enumerate(title.split("\n")):
         draw.text((540, 56 + row * 104), text, font=font(82), fill=TEAL if row else WHITE, anchor="mt")
-    width, top = 924, 300
+    width, top = 976, 296
     app = capture.convert("RGB").resize((width, round(2400 * width / 1080)), Image.Resampling.LANCZOS)
     x = (1080 - width) // 2
     draw.rounded_rectangle((x - 9, top - 9, x + width + 8, 2400), radius=57, fill=(74, 118, 128))
