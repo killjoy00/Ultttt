@@ -36,9 +36,26 @@ def nodes():
     return [n.attrib for n in tree.iter("node")]
 
 
+def tap_node(node):
+    a, b, c, d = map(int, re.findall(r"\d+", node["bounds"]))
+    adb("shell", "input", "tap", str((a + c) // 2), str((b + d) // 2))
+
+
+def dismiss_frozen(tree):
+    """A slow emulator can freeze its own launcher. Close that notice, never one about this app."""
+    notice = next((n["text"] for n in tree if "responding" in n.get("text", "")), None)
+    if notice is None:
+        return False
+    if "Tic Tac Toe" in notice:
+        raise SystemExit("The app froze: " + notice)
+    print("Closing notice:", notice, flush=True)
+    tap_node(next(n for n in tree if n.get("text") == "Wait"))
+    return True
+
+
 def find(label):
     """Wait for a control or text whose label starts with `label`."""
-    for _ in range(20):
+    for _ in range(30):
         try:
             tree = nodes()
         except (subprocess.CalledProcessError, ET.ParseError):
@@ -47,13 +64,13 @@ def find(label):
             if node.get("package") == PACKAGE and any(
                     node.get(k, "").startswith(label) for k in ("text", "content-desc")):
                 return node, tree
+        dismiss_frozen(tree)
         time.sleep(1)
     raise SystemExit(f"Missing on screen: {label!r}. Seen: " + repr([n.get("text") for n in tree if n.get("text")]))
 
 
 def tap(label):
-    a, b, c, d = map(int, re.findall(r"\d+", find(label)[0]["bounds"]))
-    adb("shell", "input", "tap", str((a + c) // 2), str((b + d) // 2))
+    tap_node(find(label)[0])
 
 
 def stage(moves=0, mode="SOLO", difficulty="HARD", appearance="LIGHT", tutorial=True):
@@ -79,6 +96,8 @@ def capture(name, *labels):
         raise SystemExit(f"{name}: unwanted text on screen: {seen}")
     time.sleep(1)
     png = adb("exec-out", "screencap", "-p")
+    if dismiss_frozen(nodes()):  # It may have covered the picture just taken.
+        return capture(name, *labels)
     if png[:8] != b"\x89PNG\r\n\x1a\n":
         raise SystemExit("No picture for " + name)
     (OUTPUT / (name + ".png")).write_bytes(png)
