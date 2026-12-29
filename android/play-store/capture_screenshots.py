@@ -98,7 +98,7 @@ def status_bar_is_tidy(png):
 
 
 def capture(name, *labels, attempt=0):
-    clean_status_bar()
+    clean_status_bar(attempt)
     for label in labels:
         _, tree = find(label)
     seen = [n.get("text", "") for n in tree]
@@ -107,10 +107,12 @@ def capture(name, *labels, attempt=0):
     time.sleep(1)
     png = adb("exec-out", "screencap", "-p")
     if dismiss_frozen(nodes()):  # It may have covered the picture just taken.
-        return capture(name, *labels)
+        return capture(name, *labels, attempt=attempt)
     if png[:8] != b"\x89PNG\r\n\x1a\n":
         raise SystemExit("No picture for " + name)
     if not status_bar_is_tidy(png):
+        (OUTPUT / f"refused-{name}-{attempt}.png").write_bytes(png)
+        print("Untidy status bar, attempt", attempt + 1, flush=True)
         if attempt == 5:
             raise SystemExit("The status bar was never tidied for " + name)
         time.sleep(3)
@@ -119,9 +121,20 @@ def capture(name, *labels, attempt=0):
     print("Captured", name, len(png), "bytes", flush=True)
 
 
-def clean_status_bar():
-    """Google asks for a tidy status bar. Repeated per picture: a busy emulator can ignore it once."""
+def clean_status_bar(attempt):
+    """Google asks for a tidy status bar. A busy emulator can miss the setting, so retries reset it."""
+    if attempt == 2:
+        # Still untidy: restart the status bar itself. This emulator image allows root.
+        print("Restarting the emulator's status bar", flush=True)
+        adb("root")
+        adb("wait-for-device")
+        adb("shell", "pkill -f com.android.systemui || true")
+        time.sleep(15)
+    if attempt:
+        adb("shell", "settings", "put", "global", "sysui_demo_allowed", "0")
+        time.sleep(1)
     adb("shell", "settings", "put", "global", "sysui_demo_allowed", "1")
+    time.sleep(1)
     for extra in ("enter", "clock -e hhmm 1000", "battery -e level 100 -e plugged false",
                   "network -e wifi show -e level 4 -e fully true", "network -e mobile hide",
                   "notifications -e visible false"):
