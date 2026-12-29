@@ -1,4 +1,4 @@
-# Ultimate Tic/Tac/Toe for Android (work in progress)
+# Ultimate Tic Tac Toe for Android (work in progress)
 
 This is a **native Kotlin / Jetpack Compose** port in the same repository as the SwiftUI app. The offline playable foundation is released; Android AdMob banner and Remove Ads Billing support are being prepared for the next release.
 
@@ -12,7 +12,7 @@ This is a **native Kotlin / Jetpack Compose** port in the same repository as the
 
 ## Launcher icon / Play policy
 - The installed Android icon is now a bundled adaptive icon based on the same nine-board teal/coral artwork as `android/play-store/generate_assets.py`'s Play Store icon. `AndroidManifest.xml` explicitly sets `android:icon` and `android:roundIcon` to `@mipmap/ic_launcher` so Android cannot fall back to a default platform icon.
-- **When changing the icon, update both the on-device drawable and the Google Play high-resolution listing icon together.** Keep the Play title and `@string/app_name` identical: **Ultimate Tic/Tac/Toe**.
+- **When changing the icon, update both the on-device drawable and the Google Play high-resolution listing icon together.** `@string/app_name` is **Ultimate Tic Tac Toe**. The Play title may add a short suffix after it.
 - Android CI validates the compiled APK includes a launcher icon, preventing another default-system-icon submission.
 
 ## Still required before the ads-and-purchases release

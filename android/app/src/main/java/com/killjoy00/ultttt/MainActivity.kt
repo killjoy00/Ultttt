@@ -248,7 +248,7 @@ private fun UltimateApp(
                 ) {
                     Text("ULTIMATE", color = MaterialTheme.colorScheme.primary,
                         fontSize = 13.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
-                    Text("Tic/Tac/Toe", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+                    Text("Tic Tac Toe", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
                     val thinking = session.mode == GameMode.SOLO &&
                         session.game.currentPlayer == Mark.O && session.game.result == Outcome.ONGOING
