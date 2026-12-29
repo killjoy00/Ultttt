@@ -39,6 +39,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - run: python3 -m pip install --quiet --break-system-packages pillow==11.3.0
       - name: Capture the running app on a virtual phone
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -53,7 +54,6 @@ jobs:
       - name: Compose the banner and screenshots
         run: |
           sudo apt-get install -y -q fonts-dejavu-core
-          python3 -m pip install --quiet --break-system-packages pillow==11.3.0
           python3 android/play-store/generate_assets.py android/play-store/screenshots
       - uses: actions/upload-artifact@v4
         if: always()
