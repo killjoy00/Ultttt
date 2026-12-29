@@ -1,4 +1,4 @@
--- Ultimate Tic/Tac/Toe asynchronous matches on a dedicated Neon Postgres project.
+-- Ultimate Tic Tac Toe asynchronous matches on a dedicated Neon Postgres project.
 -- Android calls only the Neon Function; no SQL credentials leave the server.
 -- The Function hashes per-install 256-bit guest credentials into user identities.
 -- No Neon Data API access and no client-side SQL permissions.

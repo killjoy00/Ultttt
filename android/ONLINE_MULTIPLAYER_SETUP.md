@@ -1,6 +1,6 @@
 # Android online multiplayer — Neon
 
-This is a **separate, unfinished** online-play feature for Ultimate Tic/Tac/Toe.
+This is a **separate, unfinished** online-play feature for Ultimate Tic Tac Toe.
 It does not use the retired Google Play Games multiplayer APIs and does not
 affect offline games, the existing Play Games achievements, Billing, or AdMob.
 

@@ -2,7 +2,7 @@
 
 ## Verification status and publisher identity
 
-Ultimate Tic/Tac/Toe uses the existing shared publisher ID `pub-1217971050094766`.
+Ultimate Tic Tac Toe uses the existing shared publisher ID `pub-1217971050094766`.
 The **public** root authorized-sellers file at
 `https://killjoy00.github.io/app-ads.txt` already includes this exact line:
 
@@ -34,7 +34,7 @@ Allow Google Play and AdMob time to crawl/review the new store website link.
 
 ## Mandatory identifiers and Google Play setup before production version code 4
 
-**Do not confuse these values with the app-ads.txt publisher ID.** Two values were supplied and validated for **AdMob → Apps → Ultimate Tic/Tac/Toe (Android)**:
+**Do not confuse these values with the app-ads.txt publisher ID.** Two values were supplied and validated for **AdMob → Apps → Ultimate Tic Tac Toe (Android)**:
 
 1. **Android AdMob App ID:** `ca-app-pub-1217971050094766~2079128067`
 2. **Android banner Ad Unit ID:** `ca-app-pub-1217971050094766/7292373402`
@@ -47,7 +47,7 @@ remains ad-disabled, so no accidental real-ad request or unconfigured ad startup
 
 Google Play rejected creating a one-time product for the currently published app with the message "request billing permission". The Android source now explicitly declares `com.android.vending.BILLING`; an **internal-only code-3 bundle** uses the shared EZTrivia signing key to register this permission before product creation. Do not enable live ads in that internal build.
 
-The code-3 internal signed bundle successfully registered the Billing permission. The one-time Google Play product `com.killjoy00.ultttt.remove_ads` is **ACTIVE**, priced at **US $1.99**, with regional pricing configured for 174 regions. This purchase must remain available when ads are enabled. Verify purchase, cancellation, pending state, refund,
+The code-3 internal signed bundle successfully registered the Billing permission. The one-time Google Play product `com.killjoy00.ultttt.remove_ads` is **ACTIVE**, priced at **US $2.99** (US $1.99 until December 29, 2026), with regional pricing configured for 174 regions. This purchase must remain available when ads are enabled. Verify purchase, cancellation, pending state, refund,
 reinstall and restoration on a tester account.
 
 Complete the Play Console **Contains ads** declaration. The Google Play Data safety declaration for AdMob 25.5.0 and Play Billing 9.1.0 was **accepted by Google (HTTP 204)**. Review that disclosure

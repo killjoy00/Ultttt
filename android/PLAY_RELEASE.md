@@ -1,4 +1,4 @@
-# Ultimate Tic/Tac/Toe: Android Play Console launch
+# Ultimate Tic Tac Toe: Android Play Console launch
 
 ## Google Play rejection remediation: version code 2
 
@@ -13,7 +13,7 @@ This repository already builds a **debug APK** on Android CI. That APK is only f
 
 ## Android identity
 
-- Public name: **Ultimate Tic/Tac/Toe** (must be confirmed available on Google Play; iOS name availability does not reserve Android name)
+- Public name: **Ultimate Tic Tac Toe: 9 Boards** on Google Play, **Ultimate Tic Tac Toe** on the phone
 - Application ID / package: `com.killjoy00.ultttt` (treat as permanent once enrolled)
 - Category: Game → Board
 - Price: Free
