@@ -39,7 +39,12 @@ final class ShareResultTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(ShareResult.line(for: drawn, mode: .passAndPlay)).hasPrefix("We drew"))
     }
 
-    /// The picture is small and shows the name above the line.
+    func testTheMessageIsTheLineThenTheLink() throws {
+        let link = try XCTUnwrap(URL(string: "https://example.com/game/"))
+        XCTAssertEqual(ShareResult.message(line: "I won.", link: link), "I won.\nhttps://example.com/game/")
+    }
+
+    /// The link's preview shows the name under the line.
     func testEveryLineIsShortAndLeavesOutTheName() throws {
         let modes: [ShareResult.Mode] = [.computer(.medium), .passAndPlay, .online(localMark: .x), .online(localMark: .o)]
         for game in [won(by: .x), won(by: .o), drawn] {

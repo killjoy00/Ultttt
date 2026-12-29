@@ -1,6 +1,6 @@
 import Foundation
 
-/// The one-line summary that goes with a shared board. It never names an
+/// The one-line summary a player shares. It never names an
 /// opponent: a Game Center alias is someone else's to share.
 public enum ShareResult {
     public enum Mode: Equatable, Sendable {
@@ -9,13 +9,17 @@ public enum ShareResult {
         case online(localMark: Mark)
     }
 
-    /// Goes with a picture of the starting position, so it never gives away the
-    /// answer, or how many moves the quickest win takes.
+    /// The whole message: the line, then the link on its own line.
+    public static func message(line: String, link: URL) -> String {
+        "\(line)\n\(link.absoluteString)"
+    }
+
+    /// Never gives away the answer, or how many moves the quickest win takes.
     public static func line(for puzzle: DailyPuzzle, moves: Int) -> String {
         "I won daily puzzle #\(puzzle.number) in \(moves) moves. How many do you need?"
     }
 
-    /// Nil until the game is finished. The picture shows the game's name itself.
+    /// Nil until the game is finished. The link's preview shows the game's name.
     public static func line(for game: UltimateGame, mode: Mode) -> String? {
         let moves = "\(game.moves.count) moves"
         switch (game.result, mode) {

@@ -31,9 +31,6 @@ struct AppStoreScreenshotHost: View {
             gameSession.prepareNearWin(mode: .solo, difficulty: .medium, movesPlayed: 22)
         } else if scenario == "online" {
             gameSession.prepareNearWin(mode: .twoPlayer, difficulty: .medium, movesPlayed: 32)
-        } else if scenario == "sharecard" {
-            gameSession.prepareNearWin(mode: .solo, difficulty: .medium)
-            gameSession.play(board: 6, cell: 6)
         } else {
             gameSession.prepareStoreScreenshot()
         }
@@ -70,8 +67,6 @@ struct AppStoreScreenshotHost: View {
                 StatisticsSheet(statistics: statistics) {}
             case "settings":
                 GameSettingsSheet()
-            case "sharecard":
-                ShareCardPreview(game: session.game)
             case "iap":
                 // DEBUG-only, disabled visual pricing preview. The sheet itself
                 // is the real shipping SwiftUI view, with the US price from version 1.1.
@@ -91,35 +86,6 @@ struct AppStoreScreenshotHost: View {
             ProcessInfo.processInfo.arguments.contains("-UltimateScreenshotDark") ||
             scenario == "settings" ? .dark : .light
         )
-    }
-}
-
-/// The exact image the share sheet hands over, for visual review. Rendered once,
-/// outside `body`, so drawing it can't cause another redraw.
-private struct ShareCardPreview: View {
-    let game: UltimateGame
-    @State private var image: UIImage?
-
-    private var headline: String {
-        ShareResult.line(for: game, mode: .computer(.medium)) ?? ""
-    }
-
-    var body: some View {
-        ZStack {
-            Color.clear
-            if let image {
-                Image(uiImage: image).resizable().scaledToFit()
-                    .accessibilityLabel("\(GameTitle.full). \(headline)")
-                    .accessibilityIdentifier("share-card-image")
-            }
-        }
-        .task {
-            image = try? SharedResult(
-                game: game,
-                headline: headline,
-                colorScheme: ProcessInfo.processInfo.arguments.contains("-UltimateScreenshotDark") ? .dark : .light
-            ).image()
-        }
     }
 }
 #endif
