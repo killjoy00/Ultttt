@@ -1,10 +1,10 @@
 {
   "locale": "en-US",
   "bundleID": "com.killjoy00.ultttt",
-  "version": "1.1",
+  "version": "1.2",
   "appName": "Ultimate Tic Tac Toe 2 Player",
   "subtitle": "Super 9-Board Online Strategy",
-  "description": "Tic tac toe, with a twist.\n\nEvery move matters in Ultimate Tic Tac Toe, also known as Super Tic Tac Toe. Play on nine small boards at once. The square you choose sends your opponent to their next board. Win three small boards in a row to claim the bigger game.\n\nPLAY YOUR WAY\n• Practice against three levels of computer opponent.\n• Challenge a friend online with Game Center turn-based matches and rematches.\n• Share your final board when the game ends.\n• Play together on one iPhone or iPad with pass-and-play.\n\nGET BETTER\n• Learn the rules with a short interactive tutorial.\n• Follow the winning lines and replay finished games.\n• Track wins, streaks and results by difficulty.\n• Earn Game Center achievements and compare online victories.\n\nMAKE IT YOURS\n• Choose light, dark or automatic appearance.\n• Turn sound effects and haptics on or off.\n• Play for free, with an optional one-time purchase to remove ads.\n\nOne board is never enough.",
+  "description": "Tic tac toe, with a twist.\n\nEvery move matters in Ultimate Tic Tac Toe, also known as Super Tic Tac Toe. Play on nine small boards at once. The square you choose sends your opponent to their next board. Win three small boards in a row to claim the bigger game.\n\nPLAY YOUR WAY\n• Practice against three levels of computer opponent.\n• Solve a new puzzle every day and keep your streak going.\n• Challenge a friend online with Game Center turn-based matches and rematches.\n• Share your result when the game ends.\n• Play together on one iPhone or iPad with pass-and-play.\n\nGET BETTER\n• Learn the rules with a short interactive tutorial.\n• Follow the winning lines and replay finished games.\n• Track wins, streaks and results by difficulty.\n• Earn Game Center achievements and compare online victories.\n\nMAKE IT YOURS\n• Choose light, dark or automatic appearance.\n• Turn sound effects and haptics on or off.\n• Play for free, with an optional one-time purchase to remove ads.\n\nOne board is never enough.",
   "keywords": "tictactoe,9x9,two,friends,multiplayer,offline,wifi,couples,pass,phone,three,row,classic,logic,brain",
   "promotionalText": "Tic tac toe with a twist. Nine boards. One big win. Play a friend or challenge the computer, and make every move count.",
   "supportUrl": "https://killjoy00.github.io/Ultttt/support/",
@@ -12,7 +12,7 @@
   "primaryCategory": "GAMES",
   "gameCategory": "BOARD",
   "secondaryGameCategory": "STRATEGY",
-  "releaseNotes": "Now on iPad, with a large board in portrait and landscape.\n\nShare your final board when a game ends, and challenge a friend from the New game screen.\n\nFind our other games under More games in Settings.",
+  "releaseNotes": "New: the daily puzzle. Everyone gets the same board each day. Win in as few moves as you can, keep your streak going and share your score.\n\nVery large text is also easier to read.",
   "privacyChoicesUrl": "https://killjoy00.github.io/Ultttt/privacy-choices/",
   "marketingUrl": "https://killjoy00.github.io/Ultttt/"
 }
